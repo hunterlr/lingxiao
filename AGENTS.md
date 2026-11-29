@@ -44,6 +44,7 @@ node scripts/check-i18n-keys.mjs
 # 门户：构建（在 lx-ui-portal 下）
 npm run build
 node scripts/check-portal-i18n.mjs   # 中英文案键一致 + 模板无硬编码中文
+cd lx-ui-mobile && npm run build      # 移动端 H5 构建（依赖 vue/vite，无 UI 框架）
 
 # 打包发布包（需要先有 jar / 后台 dist / 门户 .output）
 bash deploy/package.sh 1.4.0

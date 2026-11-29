@@ -72,6 +72,7 @@ mvn -B -ntp -DskipTests package
 
 > 工作流 B2（会签 / 或签 / 条件分支）与 C2（退回上一节点）是引擎行为，没有新增单测，
 > 分别由 `.local/wf-sign-check.mjs` 28 条、`.local/wf-return-check.mjs` 18 条集成断言覆盖（不入 git）。
+> 移动端 H5 没有单测：以 `vite build` + `.local/wf-mobile-flow-check.mjs`（11 条，按页面调用顺序）为准。
 
 > 按模块汇总：`lx-common-core` 25 / 6 类，`lx-common-web` 21 / 3 类，`lx-framework` 10 / 2 类，
 > `lx-module-system` 25 / 6 类，`lx-module-file` 4 / 1 类，`lx-module-job` 7 / 1 类，

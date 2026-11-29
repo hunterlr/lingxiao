@@ -6826,3 +6826,29 @@ admin / portal build 通过；check-i18n-keys、check-portal-i18n 均通过
 - 六套脚本回归 23 / 23 / 28 / 25 / 19 / 18；`mvn -o test` 370 项 / 63 类；后台构建通过。
 
 **没做**：按人筛选、导出、跨实例统计、浏览器点击走查。
+
+## 78. 工作流第三刀 C4：移动端 H5（2026-11-28）
+
+方案见 `docs/08` §15.5，落地差异见 §15.14，完成记录见 `docs/13` §12.48。
+
+**为什么不是 uni-app**
+
+`npm -v` 在沙箱里直接弹 WSL 安装提示（npm 是 WSL 存根），装不了 uni-app 的 CLI 依赖。
+于是用与后台同版本的 Vue3 + Vite 写 H5，接口层只用 `fetch` + `lx-platform-token` 请求头，
+换 uni-app / 小程序时只动视图层。路由用 hash + `base:'./'`，静态托管不需要 rewrite。
+
+**页面**
+
+- 登录：账号密码 → `/auth/login` → `/auth/info` → 存 localStorage。
+- 待办：卡片显示标题、流程、节点、发起人；候选任务标「待认领」并列出候选组名称。
+- 详情：表单只读（user 字段显示姓名）、意见汇总 x/y、时间线；底部「办理」开意见面板，
+  同意 / 退回 / 驳回三个动作，未认领先 claim 再办理。
+
+**构建与验证**
+
+- 沙箱里用 `lx-ui-admin/node_modules` 的临时 junction 构建（同版本 vue 3.5.45 / vite 5.4.21），
+  验证后把链接移开（`.node_modules-link`，已 gitignore），避免 `npm install` 写穿。
+- `vite build` 通过；dist 静态托管 index / assets 均 200。
+- `wf-mobile-flow-check.mjs` 11/11：按页面真实调用顺序跑通登录 → 待办 → 详情/表单 → 认领 → 同意 → 完成。
+
+**没做**：真机与浏览器点击走查、发起流程、已办列表、消息推送、小程序发布。

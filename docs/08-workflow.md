@@ -1138,3 +1138,37 @@ vite build            通过；check-i18n-keys 1695 键 missing=none
 - 汇总按 `taskDefinitionKey` 分组，同一节点多轮（退回重审）会合并成一组，用 total 体现轮次。
 - 没有导出、没有按人筛选。
 - 前端未做浏览器点击走查。
+
+### 15.14 C4 落地记录（2026-11-28，已完成）
+
+与 §15.5 的最大差异是**技术栈**：
+
+| 方案 | 实际 | 原因 |
+|---|---|---|
+| uni-app + Vue3 | Vue3 + Vite + vue-router（hash），无 UI 框架 | 本机 `npm` 是 WSL 存根（`npm -v` 直接弹 WSL 安装提示），装不了 uni-app CLI 依赖；先用同版本 Vue3 把三页做出来 |
+| 独立登录页 + 待办 + 详情 | 一致 | 登录、待办、详情与审批三页；发起 / 已办 / 附件 / 推送都不做 |
+| 小程序发布 | 不做 | 与方案一致 |
+
+**正因为要留后路，接口层没有绑框架**：`src/api.js` 只用 `fetch`，登录态是
+localStorage 里的 `lx-platform-token` + 请求头，1002 自动回登录页；换成 uni-app 或小程序时
+只改视图层和构建配置。路由用 hash + `base: './'`，静态托管到任意子目录都不需要 rewrite。
+
+**验证方式（本环境没有浏览器自动化）**
+
+```text
+vite build                     通过，dist/index.html 507B + assets 正常产出
+静态托管                       index 200、assets 200，产物里能搜到页面文案与 /api/admin/workflow/task/todo
+wf-mobile-flow-check.mjs       11/11：按页面真实调用顺序走一遍
+                              登录 → auth/info → 待办列表（含候选信息）→ 详情 + 表单快照
+                              → 认领 → 同意 → 实例完成 → 待办消失 → 无 token 返回 1002
+```
+
+**构建说明**：沙箱里用 `lx-ui-admin/node_modules` 的临时 junction 完成构建（同版本
+vue 3.5.45 / vite 5.4.21），验证完已把链接移开，避免 `npm install` 写穿到 admin 的依赖目录。
+README 里写了正常开发用的 `npm install` 流程。
+
+**已知限制**
+
+- 只做 H5，没有小程序、没有发起流程、没有已办列表、没有消息推送。
+- 没有做真机或浏览器点击走查：这一层的证据是“构建成功 + 产物可托管 + 页面调用序列跑通”。
+- 单会话策略沿用后端：手机上重新登录会踢掉同账号的桌面 Token。

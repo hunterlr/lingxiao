@@ -3,6 +3,7 @@ package com.lingxiao.modules.workflow.service;
 import com.lingxiao.common.core.domain.PageResult;
 import com.lingxiao.common.core.enums.ErrorCode;
 import com.lingxiao.common.core.exception.ServiceException;
+import com.lingxiao.modules.workflow.dto.ActiveTaskVO;
 import com.lingxiao.modules.workflow.dto.FormSchema;
 import com.lingxiao.modules.workflow.dto.InstanceDetailVO;
 import com.lingxiao.modules.workflow.dto.InstanceFormVO;
@@ -50,6 +51,8 @@ public class WfRuntimeService {
 
     private final WfBusinessService businessService;
 
+    private final WfMessageService messageService;
+
     /** 身份桥可能不存在（未接入 system 数据），此时只按 assignee 查 */
     private final ObjectProvider<WorkflowIdentityProvider> identityProvider;
 
@@ -90,6 +93,7 @@ public class WfRuntimeService {
             formService.saveInstanceForm(processInstanceId, form, form.getVersion(),
                     formService.toJson(formValues));
         }
+        notifyActiveTasks(processInstanceId, null);
         return processInstanceId;
     }
 
@@ -153,20 +157,32 @@ public class WfRuntimeService {
         return engine.detail(processInstanceId);
     }
 
-    public void complete(String taskId, Long userId, String comment) {
+public void complete(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
         engine.complete(taskId, userId, candidateGroupsOf(userId), comment);
-        businessService.afterCompleted(processInstanceId, comment);
+        InstanceDetailVO detail = engine.detail(processInstanceId);
+        businessService.afterCompleted(processInstanceId, detail.getStatus(), comment);
+        if ("running".equals(detail.getStatus())) {
+            notifyActiveTasks(processInstanceId, userId);
+        } else {
+            notifyInitiator(detail, WfMessageService.TYPE_RESULT, "审批通过", comment);
+        }
     }
 
     public void reject(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
         engine.reject(taskId, userId, candidateGroupsOf(userId), comment);
-        businessService.afterCompleted(processInstanceId, comment);
+        InstanceDetailVO detail = engine.detail(processInstanceId);
+        businessService.afterCompleted(processInstanceId, detail.getStatus(), comment);
+        notifyInitiator(detail, WfMessageService.TYPE_RESULT, "审批驳回", comment);
     }
 
     public void returnToPrevious(String taskId, Long userId, String comment) {
+        String processInstanceId = processInstanceIdOf(taskId);
         engine.returnToPrevious(taskId, userId, candidateGroupsOf(userId), comment);
+        InstanceDetailVO detail = engine.detail(processInstanceId);
+        notifyInitiator(detail, WfMessageService.TYPE_RETURN, "审批退回", comment);
+        notifyActiveTasks(processInstanceId, userId);
     }
 
     public void claim(String taskId, Long userId) {
@@ -175,7 +191,43 @@ public class WfRuntimeService {
 
     public void withdraw(String processInstanceId, Long userId) {
         engine.withdraw(processInstanceId, userId);
-        businessService.afterCompleted(processInstanceId, null);
+        InstanceDetailVO detail = engine.detail(processInstanceId);
+        businessService.afterCompleted(processInstanceId, detail.getStatus(), null);
+    }
+
+    /**
+     * 新任务到达：只通知“指定人任务”。候选组任务不群发——一个部门几十号人
+     * 每人一条，消息就没人看了。
+     */
+    private void notifyActiveTasks(String processInstanceId, Long skipUserId) {
+        for (ActiveTaskVO task : engine.activeTasks(processInstanceId)) {
+            if (!StringUtils.hasText(task.getAssignee())) {
+                continue;
+            }
+            Long assignee = Long.valueOf(task.getAssignee());
+            if (assignee.equals(skipUserId)) {
+                continue;
+            }
+            String title = StringUtils.hasText(task.getTitle())
+                    ? task.getTitle() : task.getProcessName();
+            String content = task.getProcessName() + " · " + task.getTaskName()
+                    + (StringUtils.hasText(task.getInitiatorName())
+                    ? "；发起人 " + task.getInitiatorName() : "");
+            messageService.send(assignee, WfMessageService.TYPE_TASK,
+                    "待审批：" + title, content, processInstanceId);
+        }
+    }
+
+    private void notifyInitiator(InstanceDetailVO detail, String type, String label, String comment) {
+        if (!StringUtils.hasText(detail.getInitiator())) {
+            return;
+        }
+        Long initiator = Long.valueOf(detail.getInitiator());
+        String name = StringUtils.hasText(detail.getTitle())
+                ? detail.getTitle() : detail.getProcessName();
+        String content = detail.getProcessName() + " · " + label
+                + (StringUtils.hasText(comment) ? "，意见：" + comment : "");
+        messageService.send(initiator, type, label + "：" + name, content, detail.getProcessInstanceId());
     }
 
     /** 业务回调需要实例 ID；任务本身在办理后就查不到了，所以先取 */

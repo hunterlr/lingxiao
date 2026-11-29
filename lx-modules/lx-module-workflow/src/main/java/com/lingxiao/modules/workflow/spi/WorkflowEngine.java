@@ -1,6 +1,7 @@
 package com.lingxiao.modules.workflow.spi;
 
 import com.lingxiao.common.core.domain.PageResult;
+import com.lingxiao.modules.workflow.dto.ActiveTaskVO;
 import com.lingxiao.modules.workflow.dto.DeploymentInfo;
 import com.lingxiao.modules.workflow.dto.InstanceDetailVO;
 import com.lingxiao.modules.workflow.dto.InstanceVO;
@@ -32,6 +33,9 @@ public interface WorkflowEngine {
 
     /** 发起流程，返回 processInstanceId。 */
     String start(StartProcessCmd cmd);
+
+    /** 实例当前的活动任务（含候选任务，assignee 为空）；通知与催办用。 */
+    List<ActiveTaskVO> activeTasks(String processInstanceId);
 
     /** 任务所属的流程实例 ID；任务不存在时抛业务异常。 */
     String processInstanceIdOfTask(String taskId);

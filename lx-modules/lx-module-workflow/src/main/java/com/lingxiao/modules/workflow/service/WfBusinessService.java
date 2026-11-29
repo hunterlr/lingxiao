@@ -3,7 +3,6 @@ package com.lingxiao.modules.workflow.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.lingxiao.common.core.enums.ErrorCode;
 import com.lingxiao.common.core.exception.ServiceException;
-import com.lingxiao.modules.workflow.dto.InstanceDetailVO;
 import com.lingxiao.modules.workflow.dto.StartBusinessRequest;
 import com.lingxiao.modules.workflow.dto.StartProcessCmd;
 import com.lingxiao.modules.workflow.entity.WfBusiness;
@@ -94,14 +93,12 @@ public class WfBusinessService {
      *
      * <p>由 {@code WfRuntimeService} 在同一个事务里调用，回调抛异常会连带任务回滚。</p>
      */
-    public void afterCompleted(String processInstanceId, String comment) {
+    public void afterCompleted(String processInstanceId, String status, String comment) {
         WfBusiness business = businessMapper.selectOne(new LambdaQueryWrapper<WfBusiness>()
                 .eq(WfBusiness::getProcessInstanceId, processInstanceId));
         if (business == null || !"running".equals(business.getStatus())) {
             return;
         }
-        InstanceDetailVO detail = engine.detail(processInstanceId);
-        String status = detail.getStatus();
         if ("running".equals(status)) {
             return;
         }

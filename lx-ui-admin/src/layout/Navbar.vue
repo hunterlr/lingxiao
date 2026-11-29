@@ -9,6 +9,39 @@
     </div>
 
     <div class="navbar-right">
+      <el-popover
+        v-if="messageEnabled"
+        placement="bottom-end"
+        :width="360"
+        trigger="click"
+        @show="loadMessages"
+      >
+        <template #reference>
+          <span class="navbar-icon bell-wrap">
+            <el-badge :value="unread" :hidden="unread === 0" :max="99">
+              <el-icon><Bell /></el-icon>
+            </el-badge>
+          </span>
+        </template>
+        <div class="msg-panel">
+          <div class="msg-head">
+            <span>{{ t('page.workflow.message.title') }}</span>
+            <el-button link type="primary" size="small" :disabled="unread === 0" @click="markAll">
+              {{ t('page.workflow.message.readAll') }}
+            </el-button>
+          </div>
+          <div v-if="!messages.length" class="msg-empty">{{ t('page.workflow.message.empty') }}</div>
+          <div v-for="item in messages" :key="item.msgId" class="msg-item" @click="openMessage(item)">
+            <div class="msg-item-head">
+              <span :class="item.readFlag === '0' ? 'msg-dot' : 'msg-dot read'"></span>
+              <span class="msg-title">{{ item.title }}</span>
+            </div>
+            <div class="msg-content">{{ item.content }}</div>
+            <div class="msg-time">{{ (item.createTime || '').replace('T', ' ').slice(0, 16) }}</div>
+          </div>
+        </div>
+      </el-popover>
+
       <el-dropdown trigger="click" @command="handleLocale">
         <span class="lang-chip" :title="t('layout.language')">{{ localeStore.shortLabel }}</span>
         <template #dropdown>
@@ -73,12 +106,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowDown,
+  Bell,
   Expand,
   Fold,
   FullScreen,
@@ -95,6 +129,7 @@ import { useAuthStore } from '@/store/auth'
 import { useLocaleStore } from '@/store/locale'
 import { resetDynamicRoutes } from '@/router/dynamic'
 import { resolveAssetUrl } from '@/utils/asset'
+import { listMessages, readAllMessages, readMessage, unreadMessageCount } from '@/api/workflow'
 
 /**
  * 顶栏：折叠开关、面包屑、语言切换、全屏、用户菜单。
@@ -116,6 +151,56 @@ const initials = computed(() => {
 
 /** 头像地址：兼容外链、站内绝对路径和文件 ID。 */
 const avatarUrl = computed(() => resolveAssetUrl(auth.avatar))
+
+/* ==================== 站内信 ==================== */
+const unread = ref(0)
+const messages = ref([])
+// 工作流模块关闭时接口 404，这里静默隐藏铃铛
+const messageEnabled = ref(true)
+let pollTimer = null
+
+async function refreshUnread() {
+  try {
+    unread.value = (await unreadMessageCount()) || 0
+  } catch (e) {
+    messageEnabled.value = false
+  }
+}
+
+async function loadMessages() {
+  try {
+    const data = await listMessages({ pageNum: 1, pageSize: 10 })
+    messages.value = data?.records || []
+    unread.value = data?.total ? unread.value : unread.value
+  } catch (e) {
+    messages.value = []
+  }
+}
+
+async function openMessage(item) {
+  if (item.readFlag === '0') {
+    await readMessage(item.msgId).catch(() => null)
+    unread.value = Math.max(0, unread.value - 1)
+    item.readFlag = '1'
+  }
+  // 待办类消息去待办，结果/退回类去我发起的
+  router.push(item.msgType === 'task' || item.msgType === 'urge' ? '/workflow/todo' : '/workflow/mine')
+}
+
+async function markAll() {
+  await readAllMessages()
+  unread.value = 0
+  messages.value = messages.value.map((item) => ({ ...item, readFlag: '1' }))
+}
+
+onMounted(() => {
+  refreshUnread()
+  pollTimer = setInterval(refreshUnread, 60000)
+})
+
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+})
 
 function toggleFullscreen() {
   if (document.fullscreenElement) {
@@ -270,5 +355,76 @@ async function handleCommand(command) {
   .user-meta {
     display: none;
   }
+}
+.bell-wrap {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+}
+
+.msg-panel {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.msg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.msg-empty {
+  padding: 28px 0;
+  text-align: center;
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+
+.msg-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  cursor: pointer;
+}
+
+.msg-item:last-child {
+  border-bottom: none;
+}
+
+.msg-item-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.msg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-color-danger);
+  flex-shrink: 0;
+}
+
+.msg-dot.read {
+  background: var(--el-border-color);
+}
+
+.msg-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.msg-content {
+  font-size: 12px;
+  color: var(--el-text-color-regular);
+  margin: 4px 0 0 12px;
+}
+
+.msg-time {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  margin: 4px 0 0 12px;
 }
 </style>

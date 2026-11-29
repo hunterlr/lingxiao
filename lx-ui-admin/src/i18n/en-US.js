@@ -1699,6 +1699,12 @@ export default {
         deleteConfirm: "Delete process \"{name}\"? Processes with running instances cannot be deleted.",
         formNone: "No form"
       },
+
+      message: {
+        title: "Messages",
+        readAll: "Mark all read",
+        empty: "No messages"
+      },
       mine: {
         hint: "Only processes you started are listed. Withdraw requires that no node has been handled yet.",
         start: "Start process",

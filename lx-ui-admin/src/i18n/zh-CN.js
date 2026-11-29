@@ -1701,6 +1701,12 @@ export default {
         deleteConfirm: "确定删除流程「{name}」？有运行中实例时不允许删除。",
         formNone: "无表单（不绑定）"
       },
+
+      message: {
+        title: "消息",
+        readAll: "全部已读",
+        empty: "暂无消息"
+      },
       mine: {
         hint: "这里只显示自己发起的流程；撤回要求还没有任何节点被办理过。",
         start: "发起流程",

@@ -110,3 +110,20 @@ export function publishForm(formId) {
 export function removeForm(formId) {
   return http.delete(`/admin/workflow/form/${formId}`)
 }
+/* ==================== 站内信 ==================== */
+
+export function listMessages(params) {
+  return http.get('/admin/workflow/message/list', { params })
+}
+
+export function unreadMessageCount() {
+  return http.get('/admin/workflow/message/unread-count')
+}
+
+export function readMessage(msgId) {
+  return http.post(`/admin/workflow/message/${msgId}/read`)
+}
+
+export function readAllMessages() {
+  return http.post('/admin/workflow/message/read-all')
+}

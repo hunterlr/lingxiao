@@ -3,6 +3,7 @@ package com.lingxiao.modules.workflow.engine;
 import com.lingxiao.common.core.domain.PageResult;
 import com.lingxiao.common.core.enums.ErrorCode;
 import com.lingxiao.common.core.exception.ServiceException;
+import com.lingxiao.modules.workflow.dto.ActiveTaskVO;
 import com.lingxiao.modules.workflow.dto.DeploymentInfo;
 import com.lingxiao.modules.workflow.dto.InstanceDetailVO;
 import com.lingxiao.modules.workflow.dto.InstanceVO;
@@ -143,6 +144,24 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
             // 线程复用，必须清掉，否则下一个请求会被记成同一个发起人
             Authentication.setAuthenticatedUserId(null);
         }
+    }
+
+    @Override
+    public List<ActiveTaskVO> activeTasks(String processInstanceId) {
+        List<Task> tasks = taskService().createTaskQuery().processInstanceId(processInstanceId).list();
+        List<ActiveTaskVO> rows = new ArrayList<>();
+        for (Task task : tasks) {
+            ActiveTaskVO vo = new ActiveTaskVO();
+            vo.setTaskId(task.getId());
+            vo.setTaskName(task.getName());
+            vo.setAssignee(task.getAssignee());
+            vo.setProcessName(task.getProcessDefinitionId() == null
+                    ? null : nameOfDefinition(task.getProcessDefinitionId()));
+            vo.setTitle(stringVar(taskService().getVariable(task.getId(), VAR_TITLE)));
+            vo.setInitiatorName(stringVar(taskService().getVariable(task.getId(), "initiatorName")));
+            rows.add(vo);
+        }
+        return rows;
     }
 
     @Override

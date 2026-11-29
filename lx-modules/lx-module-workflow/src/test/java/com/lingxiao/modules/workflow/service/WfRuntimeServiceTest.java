@@ -9,6 +9,8 @@ import com.lingxiao.modules.workflow.dto.StartProcessRequest;
 import com.lingxiao.modules.workflow.entity.WfForm;
 import com.lingxiao.modules.workflow.entity.WfProcessDef;
 import com.lingxiao.common.core.domain.PageResult;
+import com.lingxiao.modules.workflow.dto.ActiveTaskVO;
+import com.lingxiao.modules.workflow.dto.InstanceDetailVO;
 import com.lingxiao.modules.workflow.dto.TaskVO;
 import com.lingxiao.modules.workflow.spi.WorkflowEngine;
 import com.lingxiao.modules.workflow.spi.WorkflowIdentityProvider;
@@ -53,8 +55,10 @@ class WfRuntimeServiceTest {
         processService = mock(WfProcessService.class);
         formService = mock(WfFormService.class);
         engine = mock(WorkflowEngine.class);
+        when(engine.activeTasks(anyString())).thenReturn(Collections.emptyList());
         service = new WfRuntimeService(processService, formService,
                 new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
+                mock(WfMessageService.class),
                 mock(org.springframework.beans.factory.ObjectProvider.class));
     }
 
@@ -87,7 +91,64 @@ class WfRuntimeServiceTest {
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         when(objectProvider.getIfAvailable()).thenReturn(provider);
         return new WfRuntimeService(processService, formService,
-                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class), objectProvider);
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
+                mock(WfMessageService.class), objectProvider);
+    }
+
+    @Test
+    void completeNotifiesNextAssignee() {
+        WfMessageService messages = mock(WfMessageService.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<WorkflowIdentityProvider> objectProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        WfRuntimeService runtime = new WfRuntimeService(processService, formService,
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
+                messages, objectProvider);
+
+        when(engine.processInstanceIdOfTask("t1")).thenReturn("pi-1");
+        InstanceDetailVO detail = new InstanceDetailVO();
+        detail.setProcessInstanceId("pi-1");
+        detail.setStatus("running");
+        detail.setTitle("请假申请");
+        detail.setProcessName("示例：两级审批");
+        detail.setInitiator("1");
+        when(engine.detail("pi-1")).thenReturn(detail);
+        ActiveTaskVO next = new ActiveTaskVO();
+        next.setTaskId("t2");
+        next.setTaskName("二级审批");
+        next.setAssignee("2");
+        next.setTitle("请假申请");
+        next.setProcessName("示例：两级审批");
+        next.setInitiatorName("管理员");
+        when(engine.activeTasks("pi-1")).thenReturn(Collections.singletonList(next));
+
+        runtime.complete("t1", 1L, "一级同意");
+
+        verify(messages).send(eq(2L), eq(WfMessageService.TYPE_TASK), anyString(), anyString(), eq("pi-1"));
+    }
+
+    @Test
+    void completeFinalNotifiesInitiator() {
+        WfMessageService messages = mock(WfMessageService.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<WorkflowIdentityProvider> objectProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        WfRuntimeService runtime = new WfRuntimeService(processService, formService,
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
+                messages, objectProvider);
+
+        when(engine.processInstanceIdOfTask("t1")).thenReturn("pi-1");
+        InstanceDetailVO detail = new InstanceDetailVO();
+        detail.setProcessInstanceId("pi-1");
+        detail.setStatus("completed");
+        detail.setTitle("请假申请");
+        detail.setProcessName("示例：两级审批");
+        detail.setInitiator("1");
+        when(engine.detail("pi-1")).thenReturn(detail);
+
+        runtime.complete("t1", 2L, "二级同意");
+
+        verify(messages).send(eq(1L), eq(WfMessageService.TYPE_RESULT), anyString(), anyString(), eq("pi-1"));
     }
 
     @Test

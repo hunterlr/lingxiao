@@ -51,6 +51,13 @@
             <artifactId>lx-common-log</artifactId>
         </dependency>
 
+        <!-- 文章审核接入工作流：只依赖接口，工作流关闭时这里不会被调用；用 optional 避免向下传递 -->
+        <dependency>
+            <groupId>com.lingxiao</groupId>
+            <artifactId>lx-module-workflow</artifactId>
+            <optional>true</optional>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

@@ -62,7 +62,10 @@ public class WfProcessService {
             new DemoProcess("demo_orsign", "processes/demo_orsign.bpmn20.xml",
                     WfFormService.DEMO_ORSIGN_FORM_KEY, "内置示例：或签，首人通过"),
             new DemoProcess("demo_amount", "processes/demo_amount.bpmn20.xml",
-                    WfFormService.DEMO_AMOUNT_FORM_KEY, "内置示例：金额大于 5000 走总经理")
+                    WfFormService.DEMO_AMOUNT_FORM_KEY, "内置示例：金额大于 5000 走总经理"),
+            // 业务审核流程：由 CMS「提交审核」启动，不绑定动态表单
+            new DemoProcess("cms_article_audit", "processes/cms_article_audit.bpmn20.xml",
+                    null, "内置流程：文章内容审核")
     );
 
     private final WfProcessDefMapper defMapper;
@@ -205,10 +208,12 @@ public class WfProcessService {
                 .eq(WfProcessDef::getDelFlag, "0"));
         if (exists != null && exists > 0) {
             // 从第一刀 / B1 升级上来：老示例流程可能还没绑表单，补一次，不要求人工重导入
-            defMapper.update(null, new LambdaUpdateWrapper<WfProcessDef>()
-                    .eq(WfProcessDef::getProcessKey, demo.processKey)
-                    .isNull(WfProcessDef::getFormKey)
-                    .set(WfProcessDef::getFormKey, demo.formKey));
+            if (demo.formKey != null) {
+                defMapper.update(null, new LambdaUpdateWrapper<WfProcessDef>()
+                        .eq(WfProcessDef::getProcessKey, demo.processKey)
+                        .isNull(WfProcessDef::getFormKey)
+                        .set(WfProcessDef::getFormKey, demo.formKey));
+            }
             return;
         }
         ClassPathResource resource = new ClassPathResource(demo.resource);

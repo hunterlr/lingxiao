@@ -48,7 +48,7 @@ class WfRuntimeServiceTest {
         formService = mock(WfFormService.class);
         engine = mock(WorkflowEngine.class);
         service = new WfRuntimeService(processService, formService,
-                new WfFormValidator(new ObjectMapper()), engine);
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class));
     }
 
     private WfProcessDef def(String formKey) {

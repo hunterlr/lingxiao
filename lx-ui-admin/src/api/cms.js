@@ -103,6 +103,10 @@ export function publishArticle(articleId) {
   return http.put(`/admin/cms/article/${articleId}/publish`)
 }
 
+export function submitArticleAudit(articleId, data) {
+  return http.post(`/admin/cms/article/${articleId}/submit-audit`, data)
+}
+
 export function offlineArticle(articleId) {
   return http.put(`/admin/cms/article/${articleId}/offline`)
 }

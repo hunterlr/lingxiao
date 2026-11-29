@@ -73,7 +73,9 @@ class CmsArticleServiceTest {
         extService = mock(CmsContentExtService.class);
         service = new CmsArticleService(articleMapper, articleTagMapper, versionMapper,
                 categoryMapper, tagMapper, siteService, categoryService, modelService, extService,
-                mock(CmsContentI18nService.class));
+                mock(CmsContentI18nService.class),
+                new org.springframework.beans.factory.support.StaticListableBeanFactory()
+                        .getBeanProvider(com.lingxiao.modules.workflow.service.WfBusinessService.class));
 
         CmsModel builtIn = new CmsModel();
         builtIn.setModelId(100L);

@@ -141,6 +141,15 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     }
 
     @Override
+    public String processInstanceIdOfTask(String taskId) {
+        Task task = taskService().createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "任务不存在或已办理");
+        }
+        return task.getProcessInstanceId();
+    }
+
+    @Override
     public void complete(String taskId, Long userId, String comment) {
         Task task = mustOwnTask(taskId, userId);
         if (StringUtils.hasText(comment)) {

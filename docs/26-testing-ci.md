@@ -68,14 +68,14 @@ mvn -B -ntp -DskipTests package
 
 ---
 
-## 3. 当前测试清单（357 项 / 60 个类，2026-11-28 实测）
+## 3. 当前测试清单（361 项 / 61 个类，2026-11-28 实测）
 
 > 工作流 B2（会签 / 或签 / 条件分支）是引擎行为，没有新增单测，由 `.local/wf-sign-check.mjs`
 > 的 28 条集成断言覆盖（脚本入库在 `.local`，不入 git）。
 
 > 按模块汇总：`lx-common-core` 25 / 6 类，`lx-common-web` 21 / 3 类，`lx-framework` 10 / 2 类，
 > `lx-module-system` 25 / 6 类，`lx-module-file` 4 / 1 类，`lx-module-job` 7 / 1 类，
-> `lx-module-generator` 18 / 3 类，`lx-module-cms` 93 / 13 类，`lx-module-member` 120 / 16 类，
+> `lx-module-generator` 18 / 3 类，`lx-module-cms` 97 / 14 类，`lx-module-member` 120 / 16 类，
 > `lx-module-i18n` 13 / 4 类，`lx-module-workflow` 17 / 4 类，`lx-boot` 4 / 1 类。
 > 新增测试后请同步本表与 README 里的数字（取自 `mvn test` 输出，不要手算）。
 
@@ -120,6 +120,7 @@ mvn -B -ntp -DskipTests package
 | `lx-module-cms` | `CmsPreviewTicketServiceTest` | 6 | 票据携带目标与过期时间、模板与目标类型不匹配拒绝、无效 / 过期 / 已使用拒绝、原子抢占 |
 | `lx-module-cms` | `CmsPortalContentServiceTest` | 8 | 单页未发布按不存在、导航目标停用整项不下发且栏目链接固定 `/category/{key}`、预览不校验发布状态、详情模板推导 |
 | `lx-module-cms` | `CmsTemplatesTest` | 6 | 主题 / 栏目 / 单页模板白名单与回退、详情模板由列表模板推导、预览模板按目标类型限制前缀、三组选项互不重叠 |
+| `lx-module-cms` | `CmsArticleAuditHandlerTest` | 4 | 同意 / 驳回 / 撤回映射到文章状态，标题与业务类型 |
 | `lx-module-cms` | `CmsContentI18nServiceTest` | 9 | 保存落草稿、`en` 归一 `en-US`、正文白名单清洗、空标题拒绝、发布幂等、门户只认已发布、批量映射、彻底删除清理 |
 | `lx-module-member` | `MemberUserServiceTest` | 22 | 注册落 `mem_user` 与默认等级 / 渠道、未勾协议拒绝、重名拒绝、登录清零失败计数、密码错误累计、锁定、找回密码静默与验证码一次性、停用 / 删除踢会话 |
 | `lx-module-member` | `MemberPasswordPolicyTest` | 5 | 缺失配置回退 basic、basic 拒绝弱密码、strong 要求四类字符、off 放行、非法值回退 basic |

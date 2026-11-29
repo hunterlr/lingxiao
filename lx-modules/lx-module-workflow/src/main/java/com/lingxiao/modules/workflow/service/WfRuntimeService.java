@@ -43,6 +43,8 @@ public class WfRuntimeService {
 
     private final WorkflowEngine engine;
 
+    private final WfBusinessService businessService;
+
     /**
      * 发起流程：校验表单 → 启动实例 → 落实例表单快照，同一事务。
      */
@@ -126,14 +128,24 @@ public class WfRuntimeService {
     }
 
     public void complete(String taskId, Long userId, String comment) {
+        String processInstanceId = processInstanceIdOf(taskId);
         engine.complete(taskId, userId, comment);
+        businessService.afterCompleted(processInstanceId, comment);
     }
 
     public void reject(String taskId, Long userId, String comment) {
+        String processInstanceId = processInstanceIdOf(taskId);
         engine.reject(taskId, userId, comment);
+        businessService.afterCompleted(processInstanceId, comment);
     }
 
     public void withdraw(String processInstanceId, Long userId) {
         engine.withdraw(processInstanceId, userId);
+        businessService.afterCompleted(processInstanceId, null);
+    }
+
+    /** 业务回调需要实例 ID；任务本身在办理后就查不到了，所以先取 */
+    private String processInstanceIdOf(String taskId) {
+        return engine.processInstanceIdOfTask(taskId);
     }
 }

@@ -30,6 +30,9 @@ public interface WorkflowEngine {
     /** 发起流程，返回 processInstanceId。 */
     String start(StartProcessCmd cmd);
 
+    /** 任务所属的流程实例 ID；任务不存在时抛业务异常。 */
+    String processInstanceIdOfTask(String taskId);
+
     /** 同意：写意见并完成任务。 */
     void complete(String taskId, Long userId, String comment);
 

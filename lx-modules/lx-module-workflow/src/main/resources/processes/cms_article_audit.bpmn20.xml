@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             targetNamespace="http://lingxiao.com/workflow">
+
+  <!-- 内容审核（文章）：由 CMS「提交审核」启动，不走发起页，因此不绑定动态表单。 -->
+  <process id="cms_article_audit" name="内容审核（文章）" isExecutable="true">
+    <startEvent id="start" name="提交审核"/>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="audit"/>
+
+    <userTask id="audit" name="内容审核" flowable:assignee="${approver}"/>
+
+    <sequenceFlow id="flow2" sourceRef="audit" targetRef="end"/>
+    <endEvent id="end" name="结束"/>
+  </process>
+</definitions>

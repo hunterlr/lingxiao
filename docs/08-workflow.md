@@ -848,3 +848,36 @@ vite build           通过；check-i18n-keys 1678 键 missing=none
 - 会签没有“逐人会签意见汇总”视图，时间线按任务逐条列。
 - 驳回仍是整单终止，不支持“退回上一节点”。
 - 前端未做浏览器点击走查。
+
+### 14.12 B3 落地记录（2026-11-28，已完成）
+
+与 §14.4 的差异与实测：
+
+| 方案 | 实际 | 原因 |
+|---|---|---|
+| 回调由工作流直接调业务 | 工作流只出 `WorkflowBusinessHandler` 接口，CMS 实现 `CmsArticleAuditHandler`，按 `businessType` 匹配 | 工作流模块反过来依赖 CMS 就成环了；现在只有 CMS 单向依赖工作流，且用 `optional` 不向下传递 |
+| 回调时机“流程结束” | `WfRuntimeService` 在 complete / reject / withdraw 之后调 `WfBusinessService.afterCompleted`，用 `engine.detail` 判实例状态 | 引擎没有“流程结束事件”可挂（要开事件注册表），同事务里读自己的历史最直接 |
+| 提交审核直接改状态 | 先启动流程、再改状态，同一个事务 | 反过来的话启动失败会留下“审核中但没流程”的文章 |
+| 审核中能否编辑 | 发布 / 下线 / 排期 / 编辑全部拒绝（`mustNotAuditing`） | 流程与状态各说各话比“不能编辑”更糟 |
+
+**实测**
+
+```text
+wf-cms-audit-check.mjs  25/25：
+  提交审核 → 状态 4、门户不可见、待办出现在审核人名下
+  同意 → 状态 1、publishTime 回写、auditComment 落库、门户可见
+  驳回 → 状态 0、auditComment / auditTime 落库
+  撤回 → 状态 0，且可再次提交并生成新待办
+  已发布文章不能再提交；审核中不能直接发布、不能编辑
+关闭态（workflow=false）  submit-audit 返回“工作流模块未启用”，文章仍是草稿；CMS 其它功能正常
+wf-sign / wf-form / workflow-check  28 / 23 / 23 全绿
+mvn -o test              361 项 / 61 类，0 失败（新增 4 项回调映射测试）
+vite build               通过；check-i18n-keys 1686 键 missing=none
+```
+
+**已知限制**
+
+- 只有单级审核、指定具体审核人；角色 / 部门 / 多级审核留后续刀。
+- 审核意见只保留最近一次；完整意见在流程时间线里。
+- 工作流关闭时 CMS 仍可用，只是不能提交审核。
+- 前端未做浏览器点击走查。

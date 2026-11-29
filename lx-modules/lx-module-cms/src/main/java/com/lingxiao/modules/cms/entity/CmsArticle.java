@@ -83,6 +83,12 @@ public class CmsArticle extends BaseEntity {
     @Size(max = 500, message = "{valid.remark.max}")
     private String remark;
 
+    /** 最近一次审核意见（驳回原因等） */
+    private String auditComment;
+
+    /** 最近一次审核时间 */
+    private LocalDateTime auditTime;
+
     /** 回收站审计：删除人 ID / 昵称快照 / 删除时间；正常查询不返回 */
     @TableField(select = false)
     private Long deleteBy;

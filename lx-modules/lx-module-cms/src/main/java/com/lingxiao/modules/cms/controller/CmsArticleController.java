@@ -5,7 +5,9 @@ import com.lingxiao.common.core.domain.R;
 import com.lingxiao.common.log.annotation.Log;
 import com.lingxiao.common.log.enums.BusinessType;
 import com.lingxiao.common.security.annotation.RequiresPermission;
+import com.lingxiao.common.security.util.LoginHelper;
 import com.lingxiao.modules.cms.dto.CmsArticleRecycleVO;
+import com.lingxiao.modules.cms.dto.CmsAuditRequest;
 import com.lingxiao.modules.cms.dto.CmsArticleScheduleDTO;
 import com.lingxiao.modules.cms.dto.CmsArticleVersionVO;
 import com.lingxiao.modules.cms.dto.CmsPreviewTicketVO;
@@ -120,6 +122,18 @@ public class CmsArticleController {
     public R<Void> edit(@PathVariable Long articleId, @Valid @RequestBody CmsArticle article) {
         articleService.update(articleId, article);
         return R.ok();
+    }
+
+    /** 提交审核：启动内容审核流程并把文章置为“审核中”。 */
+    @RequiresPermission("platform:cms:article:submit-audit")
+    @Log(title = "文章管理", businessType = BusinessType.UPDATE)
+    @PostMapping("/{articleId}/submit-audit")
+    public R<String> submitAudit(@PathVariable Long articleId,
+                                 @Valid @RequestBody CmsAuditRequest request) {
+        String nickname = LoginHelper.getNickname();
+        return R.ok(articleService.submitAudit(articleId, request.getApprover(), request.getApproverName(),
+                LoginHelper.getUserId(),
+                nickname == null ? LoginHelper.getUsername() : nickname));
     }
 
     @RequiresPermission("platform:cms:article:publish")

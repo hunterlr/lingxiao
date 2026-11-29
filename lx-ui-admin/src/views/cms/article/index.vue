@@ -116,6 +116,15 @@
                 {{ t('page.cms.article.versionHistory') }}
               </el-button>
               <el-button
+                v-if="(row.status === '0' || row.status === '2')"
+                v-hasPerm="'platform:cms:article:submit-audit'"
+                link
+                type="warning"
+                @click="openAudit(row)"
+              >
+                {{ t('page.cms.article.submitAudit') }}
+              </el-button>
+              <el-button
                 v-if="row.status !== '1'"
                 v-hasPerm="'platform:cms:article:publish'"
                 link
@@ -315,6 +324,42 @@
       </template>
     </el-dialog>
 
+    <el-dialog
+      v-model="auditVisible"
+      :title="t('page.cms.article.submitAuditTitle')"
+      width="440px"
+      append-to-body
+      destroy-on-close
+    >
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        :title="t('page.cms.article.submitAuditHint')"
+        style="margin-bottom: 16px"
+      />
+      <el-form label-width="90px">
+        <el-form-item :label="t('page.cms.article.reviewer')" required>
+          <el-select v-model="auditForm.approver" filterable style="width: 100%" :placeholder="t('page.cms.article.reviewerPlaceholder')">
+            <el-option
+              v-for="user in auditUsers"
+              :key="user.userId"
+              :label="user.nickname ? `${user.nickname}（${user.username}）` : user.username"
+              :value="user.userId"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <div class="dialog-footer">
+          <el-button @click="auditVisible = false">{{ t('common.cancel') }}</el-button>
+          <el-button type="primary" :loading="auditSaving" @click="submitAudit">
+            {{ t('page.cms.article.submitAudit') }}
+          </el-button>
+        </div>
+      </template>
+    </el-dialog>
+
     <el-drawer
       v-model="versionVisible"
       :title="t('page.cms.article.versionTitle', { title: versionArticle ? versionArticle.title : '' })"
@@ -456,6 +501,7 @@ import RichEditor from '@/components/RichEditor.vue'
 import MediaPicker from '@/components/MediaPicker.vue'
 import CmsExtFields from '@/components/CmsExtFields.vue'
 import CmsI18nDialog from '@/components/CmsI18nDialog.vue'
+import { listUsers } from '@/api/user'
 import {
   addArticle,
   cancelScheduleArticle,
@@ -473,6 +519,7 @@ import {
   publishArticle,
   rollbackArticleVersion,
   scheduleArticle,
+  submitArticleAudit,
   updateArticle
 } from '@/api/cms'
 
@@ -508,6 +555,7 @@ const categoryNameMap = computed(() => {
 })
 
 function statusLabel(status) {
+  if (status === '4') return t('page.cms.article.auditing')
   if (status === '1') return t('page.cms.article.published')
   if (status === '2') return t('page.cms.article.offline')
   if (status === '3') return t('page.cms.article.scheduled')
@@ -515,6 +563,7 @@ function statusLabel(status) {
 }
 
 function statusTagType(status) {
+  if (status === '4') return 'warning'
   if (status === '1') return 'success'
   if (status === '2') return 'warning'
   if (status === '3') return 'primary'
@@ -882,6 +931,43 @@ async function submitSchedule() {
     await loadList()
   } finally {
     scheduleSaving.value = false
+  }
+}
+
+/* ==================== 提交审核 ==================== */
+const auditVisible = ref(false)
+const auditSaving = ref(false)
+const auditRow = ref(null)
+const auditUsers = ref([])
+const auditForm = reactive({ approver: null })
+
+async function openAudit(row) {
+  auditRow.value = row
+  auditForm.approver = null
+  auditVisible.value = true
+  if (!auditUsers.value.length) {
+    const data = await listUsers({ pageNum: 1, pageSize: 200 })
+    auditUsers.value = data?.records || []
+  }
+}
+
+async function submitAudit() {
+  if (!auditForm.approver) {
+    ElMessage.warning(t('page.cms.article.reviewerRequired'))
+    return
+  }
+  const reviewer = auditUsers.value.find((user) => String(user.userId) === String(auditForm.approver))
+  auditSaving.value = true
+  try {
+    await submitArticleAudit(auditRow.value.articleId, {
+      approver: auditForm.approver,
+      approverName: reviewer?.nickname || reviewer?.username
+    })
+    ElMessage.success(t('page.cms.article.submitAuditSuccess'))
+    auditVisible.value = false
+    await loadList()
+  } finally {
+    auditSaving.value = false
   }
 }
 

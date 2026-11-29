@@ -23,6 +23,9 @@ import com.lingxiao.modules.cms.mapper.CmsCategoryMapper;
 import com.lingxiao.modules.cms.mapper.CmsTagMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.lingxiao.modules.workflow.dto.StartBusinessRequest;
+import com.lingxiao.modules.workflow.service.WfBusinessService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,12 +61,16 @@ import java.util.TreeSet;
 @RequiredArgsConstructor
 public class CmsArticleService {
 
-    /** 文章状态：草稿 / 已发布 / 已下线 / 定时待发布 */
+/** 文章状态：草稿 / 已发布 / 已下线 / 定时待发布 / 审核中 */
     public static final String STATUS_DRAFT = "0";
     public static final String STATUS_PUBLISHED = "1";
     public static final String STATUS_OFFLINE = "2";
     public static final String STATUS_SCHEDULED = "3";
+    public static final String STATUS_AUDITING = "4";
 
+    /** 文章审核的业务类型与流程 key，与工作流模块约定一致 */
+    public static final String AUDIT_BUSINESS_TYPE = "cms_article";
+    public static final String AUDIT_PROCESS_KEY = "cms_article_audit";
     /** 版本来源：创建 / 编辑 / 发布 / 回滚 / 回收站恢复 */
     public static final String VERSION_CREATE = "create";
     public static final String VERSION_EDIT = "edit";
@@ -81,6 +88,9 @@ public class CmsArticleService {
     private final CmsModelService modelService;
     private final CmsContentExtService extService;
     private final CmsContentI18nService i18nService;
+
+    /** 工作流可能被关闭，用 ObjectProvider 拿，避免硬依赖 */
+    private final ObjectProvider<WfBusinessService> workflowBusiness;
 
     /** 每篇文章保留的版本数；Spring 注入，单测直接使用默认值 */
     @Value("${lx.cms.version-keep:30}")
@@ -149,6 +159,7 @@ public class CmsArticleService {
     @Transactional(rollbackFor = Exception.class)
     public void update(Long articleId, CmsArticle article) {
         CmsArticle existing = mustGet(articleId);
+        mustNotAuditing(existing, "编辑");
         // 站点不允许通过编辑文章改动：跨站点移动内容应走“移动”接口，避免栏目 / 标签错配
         Long siteId = existing.getSiteId();
         CmsCategory category = mustCategory(article.getCategoryId(), siteId);
@@ -172,6 +183,95 @@ public class CmsArticleService {
         snapshot(existing, VERSION_EDIT);
     }
 
+/**
+     * 提交审核：草稿 / 已下线 → 审核中，并启动内容审核流程。
+     *
+     * <p>工作流模块关闭时直接报错，不落状态；状态与流程实例在同一事务里，
+     * 启动失败不会留下“审核中但没流程”的文章。</p>
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public String submitAudit(Long articleId, Long approverId, String approverName,
+                              Long operatorId, String operatorName) {
+        CmsArticle article = mustGet(articleId);
+        if (!STATUS_DRAFT.equals(article.getStatus()) && !STATUS_OFFLINE.equals(article.getStatus())) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "只有草稿或已下线的文章可以提交审核");
+        }
+        WfBusinessService workflow = workflowBusiness.getIfAvailable();
+        if (workflow == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "工作流模块未启用，暂时不能提交审核");
+        }
+
+        StartBusinessRequest request = new StartBusinessRequest();
+        request.setBusinessType(AUDIT_BUSINESS_TYPE);
+        request.setBusinessId(articleId);
+        request.setProcessKey(AUDIT_PROCESS_KEY);
+        request.setTitle(article.getTitle());
+        request.getVariables().put("approver", String.valueOf(approverId));
+        request.getVariables().put("articleId", articleId);
+        request.getAssigneeNames().put(String.valueOf(approverId),
+                StringUtils.hasText(approverName) ? approverName : String.valueOf(approverId));
+
+        String processInstanceId = workflow.start(request, operatorId, operatorName);
+        articleMapper.update(null, new LambdaUpdateWrapper<CmsArticle>()
+                .eq(CmsArticle::getArticleId, articleId)
+                .set(CmsArticle::getStatus, STATUS_AUDITING)
+                .set(CmsArticle::getAuditComment, null)
+                .set(CmsArticle::getAuditTime, null)
+                .set(CmsArticle::getUpdateBy, operatorId));
+        return processInstanceId;
+    }
+
+    /** 审核通过：审核中 → 已发布，写发布时间与发布快照。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void approveAudit(Long articleId, String comment) {
+        CmsArticle article = mustGet(articleId);
+        if (!STATUS_AUDITING.equals(article.getStatus())) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "文章不在审核中，不能通过审核");
+        }
+        LambdaUpdateWrapper<CmsArticle> update = new LambdaUpdateWrapper<CmsArticle>()
+                .eq(CmsArticle::getArticleId, articleId)
+                .set(CmsArticle::getStatus, STATUS_PUBLISHED)
+                .set(CmsArticle::getScheduleTime, null)
+                .set(CmsArticle::getAuditComment, comment)
+                .set(CmsArticle::getAuditTime, LocalDateTime.now());
+        if (article.getPublishTime() == null) {
+            update.set(CmsArticle::getPublishTime, LocalDateTime.now());
+        }
+        articleMapper.update(null, update);
+        snapshot(mustGet(articleId), VERSION_PUBLISH);
+    }
+
+    /** 审核驳回：审核中 → 草稿，审核意见留档。 */
+    public void rejectAudit(Long articleId, String comment) {
+        CmsArticle article = mustGet(articleId);
+        if (!STATUS_AUDITING.equals(article.getStatus())) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "文章不在审核中，不能驳回");
+        }
+        articleMapper.update(null, new LambdaUpdateWrapper<CmsArticle>()
+                .eq(CmsArticle::getArticleId, articleId)
+                .set(CmsArticle::getStatus, STATUS_DRAFT)
+                .set(CmsArticle::getAuditComment, comment)
+                .set(CmsArticle::getAuditTime, LocalDateTime.now()));
+    }
+
+    /** 撤回审核：审核中 → 草稿。 */
+    public void cancelAudit(Long articleId) {
+        CmsArticle article = mustGet(articleId);
+        if (!STATUS_AUDITING.equals(article.getStatus())) {
+            return;
+        }
+        articleMapper.update(null, new LambdaUpdateWrapper<CmsArticle>()
+                .eq(CmsArticle::getArticleId, articleId)
+                .set(CmsArticle::getStatus, STATUS_DRAFT)
+                .set(CmsArticle::getAuditTime, LocalDateTime.now()));
+    }
+
+    /** 审核中的文章不允许发布 / 下线 / 排期 / 编辑，避免流程与状态各说各话 */
+    private void mustNotAuditing(CmsArticle article, String action) {
+        if (STATUS_AUDITING.equals(article.getStatus())) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "文章正在审核中，不能" + action);
+        }
+    }
     /**
      * 发布：草稿 / 已下线 → 已发布；首次发布写 publishTime，重新发布保留原时间。
      *
@@ -182,6 +282,7 @@ public class CmsArticleService {
     @Transactional(rollbackFor = Exception.class)
     public void publish(Long articleId) {
         CmsArticle existing = mustGet(articleId);
+        mustNotAuditing(existing, "发布");
         LambdaUpdateWrapper<CmsArticle> update = new LambdaUpdateWrapper<CmsArticle>()
                 .eq(CmsArticle::getArticleId, articleId)
                 .set(CmsArticle::getStatus, STATUS_PUBLISHED)
@@ -196,7 +297,7 @@ public class CmsArticleService {
 
     /** 下线：已发布 → 已下线；草稿调用也允许，结果就是“不会出现在门户”。 */
     public void offline(Long articleId) {
-        mustGet(articleId);
+        mustNotAuditing(mustGet(articleId), "下线");
         articleMapper.update(null, new LambdaUpdateWrapper<CmsArticle>()
                 .eq(CmsArticle::getArticleId, articleId)
                 .set(CmsArticle::getStatus, STATUS_OFFLINE)
@@ -212,6 +313,7 @@ public class CmsArticleService {
      */
     public void schedule(Long articleId, LocalDateTime scheduleTime) {
         CmsArticle existing = mustGet(articleId);
+        mustNotAuditing(existing, "设置定时发布");
         if (scheduleTime == null) {
             throw new ServiceException(ErrorCode.BAD_REQUEST, "请选择定时发布时间");
         }

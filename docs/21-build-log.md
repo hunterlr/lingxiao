@@ -6721,3 +6721,31 @@ admin / portal build 通过；check-i18n-keys、check-portal-i18n 均通过
 - B1 与第一刀各 23/23 回归；`mvn -o test` 357 项 / 60 类；后台构建通过。
 
 **没做**：可视化条件编辑器、逐人会签意见汇总、退回上一节点、浏览器点击走查。
+
+## 74. 工作流第二刀 B3：CMS 审核接入（2026-11-28）
+
+方案见 `docs/08` §14.4，落地差异见 §14.12，完成记录见 `docs/13` §12.43。
+
+**结构**
+
+- 工作流出接口 `WorkflowBusinessHandler`，CMS 实现 `CmsArticleAuditHandler`；
+  CMS 单向依赖工作流（`optional`），工作流不认识 CMS。
+- `WfBusinessService` 负责发起与回调：`wf_business` 唯一键防重复挂流程，
+  `status` 进终态后不再回调，重复通知天然幂等。
+- 回调时机选在 `WfRuntimeService` 的 complete / reject / withdraw 之后，
+  同一个事务里用 `engine.detail` 判断实例状态——引擎没开事件注册表，这是最省的一条路。
+
+**状态**
+
+- 文章新增 `4 审核中`；门户所有查询只认 `1`，所以审核中天然不可见，门户一行没改。
+- 审核中禁止发布 / 下线 / 排期 / 编辑；否则流程走到一半内容被改，审核意见就失去意义。
+- 驳回回草稿并落 `audit_comment`，不再往 `remark` 里塞，免得覆盖运营备注。
+
+**验证**
+
+- `wf-cms-audit-check.mjs` 25/25：提交 → 门户不可见 → 同意上线（publishTime 与意见回写）→
+  门户可见；驳回回草稿；撤回后回草稿且能再次提交；已发布不能再提交；审核中不能发布 / 编辑。
+- 关闭态（workflow=false）：submit-audit 返回“工作流模块未启用”，文章仍为草稿，CMS 其它功能正常。
+- 三套工作流脚本回归 28 / 23 / 23；`mvn -o test` 361 项 / 61 类；后台构建通过。
+
+**没做**：角色 / 部门 / 多级审核、审核意见历史（只在流程时间线）、浏览器点击走查。

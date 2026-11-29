@@ -58,7 +58,7 @@ class WfRuntimeServiceTest {
         when(engine.activeTasks(anyString())).thenReturn(Collections.emptyList());
         service = new WfRuntimeService(processService, formService,
                 new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
-                mock(WfMessageService.class),
+                mock(WfMessageService.class), mock(WfDelegateService.class),
                 mock(org.springframework.beans.factory.ObjectProvider.class));
     }
 
@@ -92,7 +92,8 @@ class WfRuntimeServiceTest {
         when(objectProvider.getIfAvailable()).thenReturn(provider);
         return new WfRuntimeService(processService, formService,
                 new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
-                mock(WfMessageService.class), objectProvider);
+                mock(WfMessageService.class), mock(WfDelegateService.class),
+                objectProvider);
     }
 
     private WfRuntimeService withMessages(WfMessageService messages) {
@@ -101,7 +102,7 @@ class WfRuntimeServiceTest {
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         return new WfRuntimeService(processService, formService,
                 new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
-                messages, objectProvider);
+                messages, mock(WfDelegateService.class), objectProvider);
     }
 
     private InstanceDetailVO runningDetail(String initiator) {
@@ -184,7 +185,7 @@ class WfRuntimeServiceTest {
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         WfRuntimeService runtime = new WfRuntimeService(processService, formService,
                 new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
-                messages, objectProvider);
+                messages, mock(WfDelegateService.class), objectProvider);
 
         when(engine.processInstanceIdOfTask("t1")).thenReturn("pi-1");
         InstanceDetailVO detail = new InstanceDetailVO();
@@ -216,7 +217,7 @@ class WfRuntimeServiceTest {
                 mock(org.springframework.beans.factory.ObjectProvider.class);
         WfRuntimeService runtime = new WfRuntimeService(processService, formService,
                 new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
-                messages, objectProvider);
+                messages, mock(WfDelegateService.class), objectProvider);
 
         when(engine.processInstanceIdOfTask("t1")).thenReturn("pi-1");
         InstanceDetailVO detail = new InstanceDetailVO();

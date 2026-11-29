@@ -51,4 +51,10 @@ public class TaskVO implements Serializable {
 
     /** 候选组可读名称，由运行层补全 */
     private java.util.List<String> candidateLabels;
+
+    /** 代办：原办理人（委托人）ID；为空表示不是代办 */
+    private String delegatedFrom;
+
+    /** 代办：委托人姓名 */
+    private String delegatedFromName;
 }

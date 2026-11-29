@@ -52,6 +52,15 @@ public interface WorkflowEngine {
     /** 退回上一已办节点：只支持串行（只有一个活动任务）的流程。 */
     void returnToPrevious(String taskId, Long userId, List<String> groupKeys, String comment);
 
+    /** 任务当前 assignee；候选任务返回 null。 */
+    String taskAssignee(String taskId);
+
+    /** 任务所属流程定义 key。 */
+    String taskProcessKey(String taskId);
+
+    /** 改写任务 assignee（委托代办用）：当前 assignee 必须等于预期值。 */
+    void assignTask(String taskId, Long expectedAssignee, Long newAssignee);
+
     /** 往任务上写一条意见（催办等系统动作留痕用）。 */
     void addComment(String taskId, String comment);
 

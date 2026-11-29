@@ -68,7 +68,7 @@ mvn -B -ntp -DskipTests package
 
 ---
 
-## 3. 当前测试清单（379 项 / 64 个类，2026-11-28 实测）
+## 3. 当前测试清单（384 项 / 65 个类，2026-11-28 实测）
 
 > 工作流 B2（会签 / 或签 / 条件分支）与 C2（退回上一节点）是引擎行为，没有新增单测，
 > 分别由 `.local/wf-sign-check.mjs` 28 条、`.local/wf-return-check.mjs` 18 条集成断言覆盖（不入 git）。
@@ -77,7 +77,7 @@ mvn -B -ntp -DskipTests package
 > 按模块汇总：`lx-common-core` 25 / 6 类，`lx-common-web` 21 / 3 类，`lx-framework` 10 / 2 类，
 > `lx-module-system` 25 / 6 类，`lx-module-file` 4 / 1 类，`lx-module-job` 7 / 1 类，
 > `lx-module-generator` 18 / 3 类，`lx-module-cms` 97 / 14 类，`lx-module-member` 120 / 16 类，
-> `lx-module-i18n` 13 / 4 类，`lx-module-workflow` 31 / 6 类，`lx-boot` 8 / 2 类。
+> `lx-module-i18n` 13 / 4 类，`lx-module-workflow` 36 / 7 类，`lx-boot` 8 / 2 类。
 > 新增测试后请同步本表与 README 里的数字（取自 `mvn test` 输出，不要手算）。
 
 | 模块 | 测试类 | 项数 | 锁住什么 |
@@ -106,6 +106,7 @@ mvn -B -ntp -DskipTests package
 | `lx-module-workflow` | `WfProcessServiceTest` | 4 | 有运行中实例拒绝删除、删除走部署级联、非 BPMN 文件拒绝、流程不存在 / 已停用报错 |
 | `lx-module-workflow` | `WfRuntimeServiceTest` | 3 | 无表单流程拒绝表单值、表单值归一后进变量并落快照、缺必填拒绝 |
 | `lx-module-workflow` | `WfRuntimeServiceTest` 增补 | 2 | 认领透传候选组、待办补候选组名称 |
+| `lx-module-workflow` | `WfDelegateServiceTest` | 5 | 自委托 / 时间倒挂 / 时段重叠 / 流程范围 / 停用规则 |
 | `lx-module-workflow` | `WfMessageServiceTest` | 3 | 匿名不收消息、默认未读与业务键、越权标记已读被拒 |
 | `lx-module-workflow` | `OpinionAssemblerTest` | 3 | 会签进度只数同意、分组顺序与跳过发起、空时间线 |
 | `lx-module-workflow` | `WfFormValidatorTest` | 6 | 必填 / 数字范围 / 选项归属 / 类型归一 / 保留键 / 重复 key |

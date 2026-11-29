@@ -1628,6 +1628,8 @@ export default {
       actionReturn: "Returned",
 
       candidate: "Candidates",
+      delegated: "On behalf",
+      delegatedFrom: "For {name}",
       unclaimed: "Unclaimed",
       claimed: "Claimed",
       claim: "Claim",
@@ -1708,6 +1710,31 @@ export default {
         title: "Messages",
         readAll: "Mark all read",
         empty: "No messages"
+      },
+
+      delegate: {
+        hint: "Delegate approvals to a colleague while you are away. You still see the tasks; comments will note who handled it on your behalf.",
+        add: "New delegation",
+        edit: "Edit delegation",
+        delegator: "Delegator",
+        delegateUser: "Delegate",
+        period: "Period",
+        scope: "Scope",
+        allProcess: "All processes",
+        active: "Active",
+        pending: "Not started",
+        disabled: "Disabled",
+        asAgent: "I am the delegate",
+        managedByOwner: "Maintained by the delegator",
+        enable: "Enable",
+        disable: "Disable",
+        empty: "No delegation yet",
+        userPlaceholder: "Choose a delegate",
+        userRequired: "Choose a delegate",
+        rangeRequired: "Choose the effective period",
+        startTime: "Start",
+        endTime: "End",
+        deleteConfirm: "Delete the delegation to \"{name}\"?"
       },
       mine: {
         hint: "Only processes you started are listed. Withdraw requires that no node has been handled yet.",

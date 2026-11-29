@@ -114,6 +114,28 @@ export function publishForm(formId) {
 export function removeForm(formId) {
   return http.delete(`/admin/workflow/form/${formId}`)
 }
+
+/* ==================== 委托 ==================== */
+
+export function listDelegates() {
+  return http.get('/admin/workflow/delegate/list')
+}
+
+export function addDelegate(data) {
+  return http.post('/admin/workflow/delegate', data)
+}
+
+export function updateDelegate(delegateId, data) {
+  return http.put(`/admin/workflow/delegate/${delegateId}`, data)
+}
+
+export function changeDelegateStatus(delegateId, status) {
+  return http.put(`/admin/workflow/delegate/${delegateId}/status`, null, { params: { status } })
+}
+
+export function removeDelegate(delegateId) {
+  return http.delete(`/admin/workflow/delegate/${delegateId}`)
+}
 /* ==================== 站内信 ==================== */
 
 export function listMessages(params) {

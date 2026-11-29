@@ -23,6 +23,14 @@
         <el-table-column prop="processName" :label="t('page.workflow.processName')" min-width="140" />
         <el-table-column prop="taskName" :label="t('page.workflow.node')" min-width="120" />
         <el-table-column prop="initiatorName" :label="t('page.workflow.initiator')" width="120" />
+        <el-table-column :label="t('page.workflow.delegated')" min-width="120">
+          <template #default="{ row }">
+            <el-tag v-if="row.delegatedFromName" type="warning" size="small" effect="plain">
+              {{ t('page.workflow.delegatedFrom', { name: row.delegatedFromName }) }}
+            </el-tag>
+            <span v-else class="text-secondary">-</span>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('page.workflow.candidate')" min-width="180">
           <template #default="{ row }">
             <el-tag v-if="row.claimed === false" type="warning" size="small" effect="plain">

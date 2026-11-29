@@ -1630,6 +1630,8 @@ export default {
       actionReturn: "退回",
 
       candidate: "候选人",
+      delegated: "代办",
+      delegatedFrom: "代 {name}",
       unclaimed: "待认领",
       claimed: "已认领",
       claim: "认领",
@@ -1710,6 +1712,31 @@ export default {
         title: "消息",
         readAll: "全部已读",
         empty: "暂无消息"
+      },
+
+      delegate: {
+        hint: "请假期间可把审批委托给同事；委托人自己仍能看到任务，代理人办理后意见里会注明「代 X 办理」。",
+        add: "新增委托",
+        edit: "编辑委托",
+        delegator: "委托人",
+        delegateUser: "代理人",
+        period: "生效时间",
+        scope: "适用范围",
+        allProcess: "全部流程",
+        active: "生效中",
+        pending: "未生效",
+        disabled: "已停用",
+        asAgent: "我代办",
+        managedByOwner: "由委托人维护",
+        enable: "启用",
+        disable: "停用",
+        empty: "还没有委托规则",
+        userPlaceholder: "选择代理人",
+        userRequired: "请选择代理人",
+        rangeRequired: "请选择生效时间区间",
+        startTime: "开始时间",
+        endTime: "结束时间",
+        deleteConfirm: "确定删除对「{name}」的委托？"
       },
       mine: {
         hint: "这里只显示自己发起的流程；撤回要求还没有任何节点被办理过。",

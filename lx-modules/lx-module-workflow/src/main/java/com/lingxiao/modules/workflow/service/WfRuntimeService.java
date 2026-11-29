@@ -59,6 +59,8 @@ public class WfRuntimeService {
 
     private final WfMessageService messageService;
 
+    private final WfDelegateService delegateService;
+
     /** 身份桥可能不存在（未接入 system 数据），此时只按 assignee 查 */
     private final ObjectProvider<WorkflowIdentityProvider> identityProvider;
 
@@ -128,7 +130,45 @@ public class WfRuntimeService {
 
     public PageResult<TaskVO> todo(Long userId, String keyword, long pageNum, long pageSize) {
         List<String> groups = candidateGroupsOf(userId);
-        PageResult<TaskVO> page = engine.pageTodo(userId, groups, keyword, pageNum, pageSize);
+        long current = Math.max(pageNum, 1);
+        long size = Math.min(Math.max(pageSize, 1), 100);
+        PageResult<TaskVO> page = engine.pageTodo(userId, groups, keyword, current, size);
+
+        // 委托：把“我代办的委托人任务”并进来（委托不是踢走，委托人自己仍可见）
+        List<Long> delegators = delegateService.activeDelegatorIds(userId);
+        if (!delegators.isEmpty()) {
+            long total = page.getTotal();
+            List<TaskVO> merged = new ArrayList<>(page.getRecords());
+            int fetch = (int) Math.min(current * size, 100);
+            for (Long delegator : delegators) {
+                PageResult<TaskVO> sub = engine.pageTodo(delegator, candidateGroupsOf(delegator), keyword, 1, fetch);
+                total += sub.getTotal();
+                for (TaskVO row : sub.getRecords()) {
+                    if (!StringUtils.hasText(row.getAssignee())) {
+                        continue;
+                    }
+                    if (!delegateService.canActAs(userId, delegator, row.getProcessKey())) {
+                        continue;
+                    }
+                    row.setDelegatedFrom(String.valueOf(delegator));
+                    row.setDelegatedFromName(delegateService.displayNameOf(delegator));
+                    merged.add(row);
+                }
+            }
+            Map<String, TaskVO> unique = new LinkedHashMap<>();
+            for (TaskVO row : merged) {
+                unique.putIfAbsent(row.getTaskId(), row);
+            }
+            List<TaskVO> sorted = new ArrayList<>(unique.values());
+            sorted.sort((a, b) -> {
+                if (a.getCreateTime() == null) return 1;
+                if (b.getCreateTime() == null) return -1;
+                return b.getCreateTime().compareTo(a.getCreateTime());
+            });
+            int from = (int) Math.min((current - 1) * size, sorted.size());
+            int to = (int) Math.min(from + size, sorted.size());
+            page = PageResult.of(total, current, size, new ArrayList<>(sorted.subList(from, to)));
+        }
         for (TaskVO row : page.getRecords()) {
             List<String> labels = new ArrayList<>();
             if (row.getCandidateGroups() != null) {
@@ -202,7 +242,8 @@ public class WfRuntimeService {
 
     public void complete(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
-        engine.complete(taskId, userId, candidateGroupsOf(userId), comment);
+        String delegatorName = takeOverIfDelegated(taskId, userId);
+        engine.complete(taskId, userId, candidateGroupsOf(userId), withDelegator(comment, delegatorName));
         InstanceDetailVO detail = engine.detail(processInstanceId);
         businessService.afterCompleted(processInstanceId, detail.getStatus(), comment);
         if ("running".equals(detail.getStatus())) {
@@ -214,7 +255,8 @@ public class WfRuntimeService {
 
     public void reject(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
-        engine.reject(taskId, userId, candidateGroupsOf(userId), comment);
+        String delegatorName = takeOverIfDelegated(taskId, userId);
+        engine.reject(taskId, userId, candidateGroupsOf(userId), withDelegator(comment, delegatorName));
         InstanceDetailVO detail = engine.detail(processInstanceId);
         businessService.afterCompleted(processInstanceId, detail.getStatus(), comment);
         notifyInitiator(detail, WfMessageService.TYPE_RESULT, "审批驳回", comment);
@@ -222,7 +264,8 @@ public class WfRuntimeService {
 
     public void returnToPrevious(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
-        engine.returnToPrevious(taskId, userId, candidateGroupsOf(userId), comment);
+        String delegatorName = takeOverIfDelegated(taskId, userId);
+        engine.returnToPrevious(taskId, userId, candidateGroupsOf(userId), withDelegator(comment, delegatorName));
         InstanceDetailVO detail = engine.detail(processInstanceId);
         notifyInitiator(detail, WfMessageService.TYPE_RETURN, "审批退回", comment);
         notifyActiveTasks(processInstanceId, userId);
@@ -238,6 +281,31 @@ public class WfRuntimeService {
         businessService.afterCompleted(processInstanceId, detail.getStatus(), null);
     }
 
+/** 代理人代办时把意见前缀留出来，历史里能看出是谁签的字 */
+    private String withDelegator(String comment, String delegatorName) {
+        if (!StringUtils.hasText(delegatorName)) {
+            return comment;
+        }
+        String prefix = "（代 " + delegatorName + " 办理）";
+        return StringUtils.hasText(comment) ? prefix + " " + comment : prefix;
+    }
+
+    /**
+     * 代办前把任务 assignee 改成本人；返回被代人的名字（用于意见前缀）。
+     * 不是代理人就抛 403。
+     */
+    private String takeOverIfDelegated(String taskId, Long userId) {
+        String assignee = engine.taskAssignee(taskId);
+        if (assignee == null || String.valueOf(userId).equals(assignee)) {
+            return null;
+        }
+        Long owner = Long.valueOf(assignee);
+        if (!delegateService.canActAs(userId, owner, engine.taskProcessKey(taskId))) {
+            throw new ServiceException(ErrorCode.FORBIDDEN, "只有当前审批人或其代理人可以办理");
+        }
+        engine.assignTask(taskId, owner, userId);
+        return delegateService.displayNameOf(owner);
+    }
     /**
      * 新任务到达：只通知“指定人任务”。候选组任务不群发——一个部门几十号人
      * 每人一条，消息就没人看了。

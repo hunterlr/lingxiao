@@ -246,6 +246,35 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     }
 
     @Override
+    public String taskAssignee(String taskId) {
+        Task task = mustGetTask(taskId);
+        return task.getAssignee();
+    }
+
+    @Override
+    public String taskProcessKey(String taskId) {
+        Task task = mustGetTask(taskId);
+        return processKeyOf(task.getProcessDefinitionId());
+    }
+
+    @Override
+    public void assignTask(String taskId, Long expectedAssignee, Long newAssignee) {
+        Task task = mustGetTask(taskId);
+        if (!String.valueOf(expectedAssignee).equals(task.getAssignee())) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "任务归属已变化，请刷新后重试");
+        }
+        taskService().setAssignee(taskId, String.valueOf(newAssignee));
+    }
+
+    private Task mustGetTask(String taskId) {
+        Task task = taskService().createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "任务不存在或已办理");
+        }
+        return task;
+    }
+
+    @Override
     public void addComment(String taskId, String comment) {
         Task task = taskService().createTaskQuery().taskId(taskId).singleResult();
         if (task == null) {

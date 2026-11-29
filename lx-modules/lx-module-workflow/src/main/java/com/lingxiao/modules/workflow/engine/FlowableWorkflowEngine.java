@@ -62,6 +62,9 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
 
     private static final String WITHDRAW_PREFIX = "withdraw:";
 
+    /** Flowable 变更活动状态时写的删除原因前缀，用来识别“退回” */
+    private static final String CHANGE_ACTIVITY_PREFIX = "Change activity";
+
     private static final String VAR_TITLE = "title";
 
     private static final String VAR_REMARK = "remark";
@@ -184,6 +187,42 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
         taskService().addComment(taskId, task.getProcessInstanceId(), text);
         runtimeService().deleteProcessInstance(task.getProcessInstanceId(),
                 REJECT_PREFIX + userId + ":" + text);
+    }
+
+    @Override
+    public void returnToPrevious(String taskId, Long userId, List<String> groupKeys, String comment) {
+        Task task = mustResolveTask(taskId, userId, groupKeys);
+        String processInstanceId = task.getProcessInstanceId();
+        long active = taskService().createTaskQuery().processInstanceId(processInstanceId).count();
+        if (active > 1) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "多人审批流程不支持退回，请使用驳回");
+        }
+        String currentKey = task.getTaskDefinitionKey();
+        String targetKey = previousTaskKey(processInstanceId, currentKey);
+        if (targetKey == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "已经是第一个节点，没有可退回的上一节点");
+        }
+        String text = StringUtils.hasText(comment) ? comment : "";
+        taskService().addComment(taskId, processInstanceId, text);
+        runtimeService().createChangeActivityStateBuilder()
+                .processInstanceId(processInstanceId)
+                .moveActivityIdTo(currentKey, targetKey)
+                .changeState();
+    }
+
+    /** 上一节点：本实例已完成任务里，按结束时间倒序第一个与当前节点不同的 definitionKey */
+    private String previousTaskKey(String processInstanceId, String currentKey) {
+        List<HistoricTaskInstance> finished = historyService().createHistoricTaskInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .finished()
+                .orderByHistoricTaskInstanceEndTime().desc()
+                .list();
+        for (HistoricTaskInstance item : finished) {
+            if (!currentKey.equals(item.getTaskDefinitionKey())) {
+                return item.getTaskDefinitionKey();
+            }
+        }
+        return null;
     }
 
     @Override
@@ -449,6 +488,8 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
                     item.setAction("驳回");
                 } else if (reason != null && reason.startsWith(WITHDRAW_PREFIX)) {
                     item.setAction("撤回");
+                } else if (reason != null && reason.startsWith(CHANGE_ACTIVITY_PREFIX)) {
+                    item.setAction("退回");
                 } else {
                     item.setAction("未办理");
                 }

@@ -165,6 +165,10 @@ public class WfRuntimeService {
         businessService.afterCompleted(processInstanceId, comment);
     }
 
+    public void returnToPrevious(String taskId, Long userId, String comment) {
+        engine.returnToPrevious(taskId, userId, candidateGroupsOf(userId), comment);
+    }
+
     public void claim(String taskId, Long userId) {
         engine.claim(taskId, userId, candidateGroupsOf(userId));
     }

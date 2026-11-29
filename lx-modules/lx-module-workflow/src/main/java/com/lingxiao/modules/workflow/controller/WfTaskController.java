@@ -57,6 +57,17 @@ public class WfTaskController {
         return R.ok();
     }
 
+    /** 退回上一节点：只支持串行流程，与驳回（整单终止）是两件事 */
+    @RequiresPermission("platform:workflow:task:return")
+    @Log(title = "审批任务", businessType = BusinessType.UPDATE)
+    @PostMapping("/{taskId}/return")
+    public R<Void> returnToPrevious(@PathVariable String taskId,
+                                    @RequestBody(required = false) TaskActionRequest request) {
+        runtimeService.returnToPrevious(taskId, LoginHelper.getUserId(),
+                request == null ? null : request.getComment());
+        return R.ok();
+    }
+
     @RequiresPermission("platform:workflow:task:complete")
     @Log(title = "审批任务", businessType = BusinessType.UPDATE)
     @PostMapping("/{taskId}/complete")

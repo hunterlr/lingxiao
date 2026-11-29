@@ -77,6 +77,10 @@ export function completeTask(taskId, data) {
   return http.post(`/admin/workflow/task/${taskId}/complete`, data)
 }
 
+export function returnTask(taskId, data) {
+  return http.post(`/admin/workflow/task/${taskId}/return`, data)
+}
+
 export function rejectTask(taskId, data) {
   return http.post(`/admin/workflow/task/${taskId}/reject`, data)
 }

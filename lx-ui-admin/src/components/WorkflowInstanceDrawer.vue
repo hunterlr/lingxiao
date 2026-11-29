@@ -112,13 +112,14 @@ const actionText = (action) => {
     驳回: t('page.workflow.actionReject'),
     撤回: t('page.workflow.actionWithdraw'),
     待办理: t('page.workflow.actionPending'),
-    未办理: t('page.workflow.actionUnhandled')
+    未办理: t('page.workflow.actionUnhandled'),
+    退回: t('page.workflow.actionReturn')
   }
   return map[action] || action
 }
 
 const actionType = (action) => {
-  const map = { 发起: 'info', 同意: 'success', 驳回: 'danger', 撤回: 'warning', 待办理: 'primary', 未办理: 'info' }
+  const map = { 发起: 'info', 同意: 'success', 驳回: 'danger', 撤回: 'warning', 待办理: 'primary', 未办理: 'info', 退回: 'warning' }
   return map[action] || 'info'
 }
 </script>

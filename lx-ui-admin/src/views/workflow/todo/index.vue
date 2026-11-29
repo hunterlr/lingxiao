@@ -90,9 +90,13 @@
         </el-form-item>
       </el-form>
       <div class="text-secondary">{{ t('page.workflow.rejectTip') }}</div>
+      <div class="text-secondary">{{ t('page.workflow.returnTip') }}</div>
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="handleVisible = false">{{ t('common.cancel') }}</el-button>
+          <el-button v-hasPerm="'platform:workflow:task:return'" type="warning" plain :loading="submitting" @click="submit('return')">
+            {{ t('page.workflow.returnPrev') }}
+          </el-button>
           <el-button v-hasPerm="'platform:workflow:task:reject'" type="danger" plain :loading="submitting" @click="submit('reject')">
             {{ t('page.workflow.reject') }}
           </el-button>
@@ -112,7 +116,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Refresh, Search } from '@element-plus/icons-vue'
-import { claimTask, completeTask, listTodo, rejectTask } from '@/api/workflow'
+import { claimTask, completeTask, listTodo, rejectTask, returnTask } from '@/api/workflow'
 import WorkflowInstanceDrawer from '@/components/WorkflowInstanceDrawer.vue'
 
 /**
@@ -174,6 +178,8 @@ async function submit(action) {
   try {
     if (action === 'reject') {
       await rejectTask(current.value.taskId, { comment: comment.value })
+    } else if (action === 'return') {
+      await returnTask(current.value.taskId, { comment: comment.value })
     } else {
       await completeTask(current.value.taskId, { comment: comment.value })
     }

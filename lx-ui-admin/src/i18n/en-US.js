@@ -1619,6 +1619,10 @@ export default {
       timeline: "Progress",
       withdraw: "Withdraw",
 
+      returnPrev: "Return to previous",
+      returnTip: "Returning sends the task back to the previous node for another review. Use Reject to end the process.",
+      actionReturn: "Returned",
+
       candidate: "Candidates",
       unclaimed: "Unclaimed",
       claimed: "Claimed",

@@ -1621,6 +1621,10 @@ export default {
       timeline: "流程进度",
       withdraw: "撤回",
 
+      returnPrev: "退回上一节点",
+      returnTip: "退回会回到上一个节点重新审批，流程继续；要整单终止请用「驳回」。",
+      actionReturn: "退回",
+
       candidate: "候选人",
       unclaimed: "待认领",
       claimed: "已认领",

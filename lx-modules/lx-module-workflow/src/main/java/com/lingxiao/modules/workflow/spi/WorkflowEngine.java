@@ -45,6 +45,9 @@ public interface WorkflowEngine {
     /** 驳回：写意见并终止流程（驳回即终止）。 */
     void reject(String taskId, Long userId, List<String> groupKeys, String comment);
 
+    /** 退回上一已办节点：只支持串行（只有一个活动任务）的流程。 */
+    void returnToPrevious(String taskId, Long userId, List<String> groupKeys, String comment);
+
     /** 撤回：仅发起人，且还没有任何任务被办理过。 */
     void withdraw(String processInstanceId, Long userId);
 

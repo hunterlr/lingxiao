@@ -1643,3 +1643,22 @@ B1 与第一刀各 23/23 回归；`mvn -o test` 357 项 / 60 类；`vite build` 
 `mvn -o test` 367 项 / 62 类；`vite build` 与 `check-i18n-keys` 通过。
 
 **C2 待做**：退回上一节点（`V52` 加 `platform:workflow:task:return`，串行流程限定）。
+
+### 12.46 工作流第三刀 C2：退回上一节点（✅ 已完成，2026-11-28）
+
+按 `docs/08` §15.3 实现，落地差异见 §15.12。
+
+**交付**
+
+| 项 | 内容 |
+|---|---|
+| 引擎 | `returnToPrevious`：`moveActivityIdTo(当前, 上一已办节点)`；串行校验；目标节点从本实例历史推导 |
+| 接口 | `POST /api/admin/workflow/task/{taskId}/return`（`platform:workflow:task:return`，V52 菜单 6060） |
+| 语义 | 退回 ≠ 驳回：退回流程继续、变量保留；驳回整单终止 |
+| 时间线 | 识别 `Change activity to ...` 删除原因，显示「退回」并保留意见 |
+| 页面 | 办理弹窗新增「退回上一节点」按钮与提示文案 |
+
+**验收**：`wf-return-check.mjs` 18/18（退回重审闭环、首节点拒绝、会签拒绝、驳回对照）；
+五套脚本 23/23/28/25/19 回归；`mvn -o test` 367 项 / 62 类；`vite build` 与 i18n 检查通过。
+
+**C3 待做**：逐人意见汇总（详情按节点分组 + 会签进度）。

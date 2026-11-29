@@ -246,6 +246,15 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     }
 
     @Override
+    public void addComment(String taskId, String comment) {
+        Task task = taskService().createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "任务不存在或已办理");
+        }
+        taskService().addComment(taskId, task.getProcessInstanceId(), comment);
+    }
+
+    @Override
     public void withdraw(String processInstanceId, Long userId) {
         HistoricProcessInstance instance = mustGetInstance(processInstanceId);
         if (instance.getEndTime() != null) {

@@ -52,6 +52,9 @@ public interface WorkflowEngine {
     /** 退回上一已办节点：只支持串行（只有一个活动任务）的流程。 */
     void returnToPrevious(String taskId, Long userId, List<String> groupKeys, String comment);
 
+    /** 往任务上写一条意见（催办等系统动作留痕用）。 */
+    void addComment(String taskId, String comment);
+
     /** 撤回：仅发起人，且还没有任何任务被办理过。 */
     void withdraw(String processInstanceId, Long userId);
 

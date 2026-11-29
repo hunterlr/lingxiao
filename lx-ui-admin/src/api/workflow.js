@@ -45,6 +45,10 @@ export function getInstance(processInstanceId) {
   return http.get(`/admin/workflow/instance/${processInstanceId}`)
 }
 
+export function urgeInstance(processInstanceId) {
+  return http.post(`/admin/workflow/instance/${processInstanceId}/urge`)
+}
+
 export function withdrawInstance(processInstanceId) {
   return http.put(`/admin/workflow/instance/${processInstanceId}/withdraw`)
 }

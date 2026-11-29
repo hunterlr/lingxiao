@@ -1619,6 +1619,10 @@ export default {
       timeline: "Progress",
       withdraw: "Withdraw",
 
+      urge: "Urge",
+      urgeConfirm: "Send a reminder for \"{title}\"? Only once per 30 minutes per process.",
+      urgeSuccess: "Reminder sent",
+
       returnPrev: "Return to previous",
       returnTip: "Returning sends the task back to the previous node for another review. Use Reject to end the process.",
       actionReturn: "Returned",

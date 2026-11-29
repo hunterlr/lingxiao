@@ -16,30 +16,36 @@ import com.lingxiao.modules.workflow.entity.WfProcessDef;
 import com.lingxiao.modules.workflow.spi.WorkflowEngine;
 import com.lingxiao.modules.workflow.spi.WorkflowIdentityProvider;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * 运行时服务：发起、待办 / 已办 / 我发起的、详情、同意 / 驳回 / 撤回。
+ * 运行时服务：发起、待办 / 已办 / 我发起的、详情、同意 / 驳回 / 退回 / 撤回 / 催办。
  *
  * <p>发起时按流程绑定的表单校验取值、定格实例快照，再把校验后的值写进流程变量。
- * 业务校验（流程停用、表单未发布）在这里；越权校验在引擎层。</p>
+ * 业务校验（流程停用、表单未发布、催办权限）在这里；越权校验在引擎层。</p>
  */
 @Service
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "lx.module.modules.workflow.enabled", havingValue = "true")
 public class WfRuntimeService {
+
+    /** 催办间隔：同一实例 30 分钟一次，防止刷屏 */
+    private static final long URGE_INTERVAL_MINUTES = 30;
 
     private final WfProcessService processService;
 
@@ -57,7 +63,7 @@ public class WfRuntimeService {
     private final ObjectProvider<WorkflowIdentityProvider> identityProvider;
 
     /**
-     * 发起流程：校验表单 → 启动实例 → 落实例表单快照，同一事务。
+     * 发起流程：校验表单 → 启动实例 → 落实例表单快照 → 通知第一个办理人，同一事务。
      */
     @Transactional(rollbackFor = Exception.class)
     public String start(StartProcessRequest request, Long userId, String userName) {
@@ -127,19 +133,13 @@ public class WfRuntimeService {
             List<String> labels = new ArrayList<>();
             if (row.getCandidateGroups() != null) {
                 for (String group : row.getCandidateGroups()) {
-                    labels.add(identityProvider.getIfAvailable() == null
-                            ? group : identityProvider.getIfAvailable().describeGroup(group));
+                    WorkflowIdentityProvider provider = identityProvider.getIfAvailable();
+                    labels.add(provider == null ? group : provider.describeGroup(group));
                 }
             }
             row.setCandidateLabels(labels);
         }
         return page;
-    }
-
-    /** 候选组：没有身份桥时退化为空，只按 assignee 查 */
-    private List<String> candidateGroupsOf(Long userId) {
-        WorkflowIdentityProvider provider = identityProvider.getIfAvailable();
-        return provider == null ? Collections.emptyList() : provider.candidateGroupsOf(userId);
     }
 
     public PageResult<TaskVO> done(Long userId, String keyword, long pageNum, long pageSize) {
@@ -157,7 +157,50 @@ public class WfRuntimeService {
         return engine.detail(processInstanceId);
     }
 
-public void complete(String taskId, Long userId, String comment) {
+    /**
+     * 催办：发起人提醒当前办理人。
+     *
+     * <p>未认领的候选任务没有具体办理人，催办无意义，直接拒绝；
+     * 会签多人时给每个待办人都发一条，但 30 分钟内只允许催一次。</p>
+     */
+    public void urge(String processInstanceId, Long userId, String userName) {
+        InstanceDetailVO detail = engine.detail(processInstanceId);
+        if (!"running".equals(detail.getStatus())) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "流程已结束，不需要催办");
+        }
+        if (detail.getInitiator() == null || !String.valueOf(userId).equals(detail.getInitiator())) {
+            throw new ServiceException(ErrorCode.FORBIDDEN, "只有发起人可以催办");
+        }
+        List<ActiveTaskVO> tasks = new ArrayList<>();
+        for (ActiveTaskVO task : engine.activeTasks(processInstanceId)) {
+            if (StringUtils.hasText(task.getAssignee())) {
+                tasks.add(task);
+            }
+        }
+        if (tasks.isEmpty()) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "当前任务待认领，催办没有意义");
+        }
+        LocalDateTime last = messageService.lastUrgeAt(processInstanceId);
+        if (last != null && last.isAfter(LocalDateTime.now().minusMinutes(URGE_INTERVAL_MINUTES))) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST,
+                    "同一流程 " + URGE_INTERVAL_MINUTES + " 分钟内只能催办一次，请稍后再试");
+        }
+
+        String name = StringUtils.hasText(detail.getTitle()) ? detail.getTitle() : detail.getProcessName();
+        String who = StringUtils.hasText(userName) ? userName : "发起人";
+        Set<String> sent = new HashSet<>();
+        for (ActiveTaskVO task : tasks) {
+            engine.addComment(task.getTaskId(), who + " 催办了该流程");
+            if (sent.add(task.getAssignee())) {
+                messageService.send(Long.valueOf(task.getAssignee()), WfMessageService.TYPE_URGE,
+                        "催办：" + name,
+                        task.getProcessName() + " · " + task.getTaskName() + "；" + who + " 提醒尽快处理",
+                        processInstanceId);
+            }
+        }
+    }
+
+    public void complete(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
         engine.complete(taskId, userId, candidateGroupsOf(userId), comment);
         InstanceDetailVO detail = engine.detail(processInstanceId);
@@ -228,6 +271,12 @@ public void complete(String taskId, Long userId, String comment) {
         String content = detail.getProcessName() + " · " + label
                 + (StringUtils.hasText(comment) ? "，意见：" + comment : "");
         messageService.send(initiator, type, label + "：" + name, content, detail.getProcessInstanceId());
+    }
+
+    /** 候选组：没有身份桥时退化为空，只按 assignee 查 */
+    private List<String> candidateGroupsOf(Long userId) {
+        WorkflowIdentityProvider provider = identityProvider.getIfAvailable();
+        return provider == null ? Collections.emptyList() : provider.candidateGroupsOf(userId);
     }
 
     /** 业务回调需要实例 ID；任务本身在办理后就查不到了，所以先取 */

@@ -98,6 +98,17 @@ public class WfMessageService {
                 .set(WfMessage::getReadTime, LocalDateTime.now()));
     }
 
+    /** 某实例最近一次催办时间；没有催办过返回 null（限频用） */
+    public LocalDateTime lastUrgeAt(String processInstanceId) {
+        Page<WfMessage> page = new Page<>(1, 1);
+        Page<WfMessage> result = messageMapper.selectPage(page, new LambdaQueryWrapper<WfMessage>()
+                .eq(WfMessage::getBizType, BIZ_INSTANCE)
+                .eq(WfMessage::getBizId, processInstanceId)
+                .eq(WfMessage::getMsgType, TYPE_URGE)
+                .orderByDesc(WfMessage::getCreateTime));
+        return result.getRecords().isEmpty() ? null : result.getRecords().get(0).getCreateTime();
+    }
+
     private String truncate(String text, int max) {
         return text.length() <= max ? text : text.substring(0, max);
     }

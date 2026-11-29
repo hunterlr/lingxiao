@@ -1621,6 +1621,10 @@ export default {
       timeline: "流程进度",
       withdraw: "撤回",
 
+      urge: "催办",
+      urgeConfirm: "确定催办「{title}」？同一流程 30 分钟只能催办一次。",
+      urgeSuccess: "已催办",
+
       returnPrev: "退回上一节点",
       returnTip: "退回会回到上一个节点重新审批，流程继续；要整单终止请用「驳回」。",
       actionReturn: "退回",

@@ -95,6 +95,87 @@ class WfRuntimeServiceTest {
                 mock(WfMessageService.class), objectProvider);
     }
 
+    private WfRuntimeService withMessages(WfMessageService messages) {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<WorkflowIdentityProvider> objectProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        return new WfRuntimeService(processService, formService,
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
+                messages, objectProvider);
+    }
+
+    private InstanceDetailVO runningDetail(String initiator) {
+        InstanceDetailVO detail = new InstanceDetailVO();
+        detail.setProcessInstanceId("pi-1");
+        detail.setStatus("running");
+        detail.setTitle("请假申请");
+        detail.setProcessName("示例：两级审批");
+        detail.setInitiator(initiator);
+        return detail;
+    }
+
+    private ActiveTaskVO assignedTask(String assignee) {
+        ActiveTaskVO task = new ActiveTaskVO();
+        task.setTaskId("t1");
+        task.setTaskName("一级审批");
+        task.setAssignee(assignee);
+        task.setTitle("请假申请");
+        task.setProcessName("示例：两级审批");
+        return task;
+    }
+
+    @Test
+    void urgeRejectsNonInitiator() {
+        WfMessageService messages = mock(WfMessageService.class);
+        WfRuntimeService runtime = withMessages(messages);
+        when(engine.detail("pi-1")).thenReturn(runningDetail("2"));
+
+        ServiceException e = assertThrows(ServiceException.class, () -> runtime.urge("pi-1", 1L, "管理员"));
+
+        assertTrue(e.getMessage().contains("发起人"));
+        verify(messages, never()).send(any(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void urgeRejectsUnclaimedCandidateTask() {
+        WfMessageService messages = mock(WfMessageService.class);
+        WfRuntimeService runtime = withMessages(messages);
+        when(engine.detail("pi-1")).thenReturn(runningDetail("1"));
+        when(engine.activeTasks("pi-1")).thenReturn(Collections.singletonList(assignedTask(null)));
+
+        ServiceException e = assertThrows(ServiceException.class, () -> runtime.urge("pi-1", 1L, "管理员"));
+
+        assertTrue(e.getMessage().contains("待认领"));
+    }
+
+    @Test
+    void urgeSendsMessageAndComment() {
+        WfMessageService messages = mock(WfMessageService.class);
+        WfRuntimeService runtime = withMessages(messages);
+        when(engine.detail("pi-1")).thenReturn(runningDetail("1"));
+        when(engine.activeTasks("pi-1")).thenReturn(Collections.singletonList(assignedTask("2")));
+        when(messages.lastUrgeAt("pi-1")).thenReturn(null);
+
+        runtime.urge("pi-1", 1L, "管理员");
+
+        verify(messages).send(eq(2L), eq(WfMessageService.TYPE_URGE), anyString(), anyString(), eq("pi-1"));
+        verify(engine).addComment(eq("t1"), anyString());
+    }
+
+    @Test
+    void urgeRespectsThirtyMinuteWindow() {
+        WfMessageService messages = mock(WfMessageService.class);
+        WfRuntimeService runtime = withMessages(messages);
+        when(engine.detail("pi-1")).thenReturn(runningDetail("1"));
+        when(engine.activeTasks("pi-1")).thenReturn(Collections.singletonList(assignedTask("2")));
+        when(messages.lastUrgeAt("pi-1")).thenReturn(java.time.LocalDateTime.now().minusMinutes(5));
+
+        ServiceException e = assertThrows(ServiceException.class, () -> runtime.urge("pi-1", 1L, "管理员"));
+
+        assertTrue(e.getMessage().contains("30 分钟"));
+        verify(messages, never()).send(any(), anyString(), anyString(), anyString(), anyString());
+    }
+
     @Test
     void completeNotifiesNextAssignee() {
         WfMessageService messages = mock(WfMessageService.class);

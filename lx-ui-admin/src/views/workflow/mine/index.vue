@@ -51,6 +51,15 @@
               <el-button link type="info" @click="openDetail(row)">{{ t('page.workflow.detail') }}</el-button>
               <el-button
                 v-if="row.status === 'running'"
+                v-hasPerm="'platform:workflow:instance:urge'"
+                link
+                type="primary"
+                @click="handleUrge(row)"
+              >
+                {{ t('page.workflow.urge') }}
+              </el-button>
+              <el-button
+                v-if="row.status === 'running'"
                 v-hasPerm="'platform:workflow:instance:withdraw'"
                 link
                 type="warning"
@@ -125,7 +134,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
-import { getProcessForm, listMyInstances, listProcessDefs, startInstance, withdrawInstance } from '@/api/workflow'
+import { getProcessForm, listMyInstances, listProcessDefs, startInstance, urgeInstance, withdrawInstance } from '@/api/workflow'
 import { listUsers } from '@/api/user'
 import WorkflowFormRenderer from '@/components/WorkflowFormRenderer.vue'
 import WorkflowInstanceDrawer from '@/components/WorkflowInstanceDrawer.vue'
@@ -300,6 +309,15 @@ async function submitStart() {
 }
 
 /* ==================== 撤回 / 详情 ==================== */
+async function handleUrge(row) {
+  await ElMessageBox.confirm(t('page.workflow.urgeConfirm', { title: row.title }), t('common.confirm'), {
+    type: 'warning'
+  })
+  await urgeInstance(row.processInstanceId)
+  ElMessage.success(t('page.workflow.urgeSuccess'))
+  loadList()
+}
+
 async function handleWithdraw(row) {
   await ElMessageBox.confirm(t('page.workflow.mine.withdrawConfirm', { title: row.title }), t('common.confirm'), {
     type: 'warning'

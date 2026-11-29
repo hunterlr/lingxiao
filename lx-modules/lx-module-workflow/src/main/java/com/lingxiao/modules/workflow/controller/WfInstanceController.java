@@ -73,6 +73,17 @@ public class WfInstanceController {
         return R.ok(runtimeService.detail(processInstanceId));
     }
 
+    /** 催办：发起人提醒当前办理人，30 分钟一次 */
+    @RequiresPermission("platform:workflow:instance:urge")
+    @Log(title = "催办流程", businessType = BusinessType.UPDATE)
+    @PostMapping("/{processInstanceId}/urge")
+    public R<Void> urge(@PathVariable String processInstanceId) {
+        String nickname = LoginHelper.getNickname();
+        runtimeService.urge(processInstanceId, LoginHelper.getUserId(),
+                nickname == null ? LoginHelper.getUsername() : nickname);
+        return R.ok();
+    }
+
     @RequiresPermission("platform:workflow:instance:withdraw")
     @Log(title = "撤回流程", businessType = BusinessType.UPDATE)
     @PutMapping("/{processInstanceId}/withdraw")

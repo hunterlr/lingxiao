@@ -18,6 +18,9 @@ public class TimelineVO implements Serializable {
 
     private String nodeName;
 
+    /** 节点定义 key；“发起”没有节点，为空 */
+    private String taskDefinitionKey;
+
     private String assignee;
 
     private String assigneeName;

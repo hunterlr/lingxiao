@@ -23,6 +23,26 @@
         />
       </template>
 
+      <template v-if="detail.opinions && detail.opinions.length">
+        <div class="wf-timeline-title">{{ t('page.workflow.opinions') }}</div>
+        <div v-for="group in detail.opinions" :key="group.taskDefinitionKey" class="opinion-group">
+          <div class="opinion-head">
+            <span class="opinion-node">{{ group.nodeName }}</span>
+            <el-tag size="small" :type="group.completed === group.total ? 'success' : 'info'" effect="plain">
+              {{ group.completed }}/{{ group.total }}
+            </el-tag>
+          </div>
+          <div v-for="(item, index) in group.items" :key="index" class="opinion-item">
+            <div class="opinion-row">
+              <span class="opinion-who">{{ item.assigneeName || item.assignee || '-' }}</span>
+              <el-tag size="small" :type="actionType(item.action)" effect="plain">{{ actionText(item.action) }}</el-tag>
+              <span class="opinion-time">{{ item.time }}</span>
+            </div>
+            <div v-if="item.comment" class="wf-comment">{{ item.comment }}</div>
+          </div>
+        </div>
+      </template>
+
       <div class="wf-timeline-title">{{ t('page.workflow.timeline') }}</div>
       <el-timeline>
         <el-timeline-item
@@ -142,6 +162,45 @@ const actionType = (action) => {
 
 .wf-node-name {
   font-weight: 500;
+}
+
+.opinion-group {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.opinion-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.opinion-node {
+  font-weight: 600;
+}
+
+.opinion-item {
+  padding: 4px 0 4px 10px;
+  border-left: 2px solid var(--el-border-color-lighter);
+}
+
+.opinion-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.opinion-who {
+  font-weight: 500;
+}
+
+.opinion-time {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
 }
 
 .wf-comment {

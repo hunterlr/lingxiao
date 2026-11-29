@@ -1638,6 +1638,7 @@ export default {
       actionWithdraw: "Withdrawn",
       actionPending: "Pending",
       actionUnhandled: "Skipped",
+      opinions: "Opinions",
       form: {
         keywordPlaceholder: "Search by form name or key",
         hint: "A field key is the process variable name. Publish after editing so new requests use the new version.",

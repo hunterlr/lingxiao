@@ -23,6 +23,9 @@ public class InstanceDetailVO extends InstanceVO {
 
     private List<TimelineVO> timeline = new ArrayList<>();
 
+    /** 按节点聚合的意见与会签进度 */
+    private List<OpinionGroupVO> opinions = new ArrayList<>();
+
     /** 用户 ID → 姓名，表单只读展示用 */
     private Map<String, String> assigneeNames = new LinkedHashMap<>();
 }

@@ -10,6 +10,7 @@ import com.lingxiao.modules.workflow.dto.StartProcessCmd;
 import com.lingxiao.modules.workflow.dto.TaskVO;
 import com.lingxiao.modules.workflow.dto.TimelineVO;
 import com.lingxiao.modules.workflow.spi.WorkflowEngine;
+import com.lingxiao.modules.workflow.support.OpinionAssembler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.flowable.common.engine.impl.identity.Authentication;
@@ -347,7 +348,9 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
         vo.setRemark(stringVar(vars.get(VAR_REMARK)));
         vo.setInitiator(stringVar(vars.get("initiator")));
         vo.setInitiatorName(stringVar(vars.get("initiatorName")));
-        vo.setTimeline(buildTimeline(instance, vars));
+        List<TimelineVO> timeline = buildTimeline(instance, vars);
+        vo.setTimeline(timeline);
+        vo.setOpinions(OpinionAssembler.assemble(timeline));
         vo.setAssigneeNames(namesOf(vars));
         return vo;
     }
@@ -473,6 +476,7 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
         for (HistoricTaskInstance task : tasks) {
             TimelineVO item = new TimelineVO();
             item.setNodeName(task.getName());
+            item.setTaskDefinitionKey(task.getTaskDefinitionKey());
             item.setAssignee(task.getAssignee());
             item.setAssigneeName(nameOfAssignee(vars.get(VAR_NAMES), task.getAssignee()));
             item.setComment(comments.get(task.getId()));

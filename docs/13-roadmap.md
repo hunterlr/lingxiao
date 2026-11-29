@@ -1624,3 +1624,22 @@ B1 与第一刀各 23/23 回归；`mvn -o test` 357 项 / 60 类；`vite build` 
 **待确认**（`docs/08` §15.9）：派发方式、退回范围、退回与驳回并存、意见汇总位置、移动端形态。
 
 确认后从 C1 开始，提示词在 §15.10。
+
+### 12.45 工作流第三刀 C1：角色 / 部门审批人（✅ 已完成，2026-11-28）
+
+按 `docs/08` §15.2 实现，落地差异见 §15.11。
+
+**交付**
+
+| 项 | 内容 |
+|---|---|
+| 身份桥 | `WorkflowIdentityProvider`（`candidateGroupsOf` / `describeGroup` / `displayNameOf`），实现放 `lx-boot` 的 `WorkflowIdentityBridge`，读 `sys_user_role` 与 `sys_dept_closure` |
+| 引擎 | 待办三段或（assignee / candidateUser / candidateGroup）；办理自动认领；新增 `claim`；TaskVO 增加 `claimed` / `candidateGroups` / `candidateLabels` |
+| 接口 | `POST /api/admin/workflow/task/{taskId}/claim`（`platform:workflow:task:claim`） |
+| 示例 | `demo_candidate`（`candidateGroups="${candidateGroup}"`）+ `demo_candidate_form`（组格式用 pattern 校验） |
+| 页面 | 待办列表显示「待认领 / 已认领」与候选组名称，未认领可点「认领」 |
+
+**验收**：`wf-candidate-check.mjs` 19/19；四套既有脚本 23 / 23 / 28 / 25 回归；
+`mvn -o test` 367 项 / 62 类；`vite build` 与 `check-i18n-keys` 通过。
+
+**C2 待做**：退回上一节点（`V52` 加 `platform:workflow:task:return`，串行流程限定）。

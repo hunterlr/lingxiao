@@ -42,4 +42,13 @@ public class TaskVO implements Serializable {
     private LocalDateTime endTime;
 
     private String comment;
+
+    /** true = 已认领（有 assignee）；false = 候选任务，等人认领 */
+    private Boolean claimed;
+
+    /** 候选组原始键：role:1 / dept:3 */
+    private java.util.List<String> candidateGroups;
+
+    /** 候选组可读名称，由运行层补全 */
+    private java.util.List<String> candidateLabels;
 }

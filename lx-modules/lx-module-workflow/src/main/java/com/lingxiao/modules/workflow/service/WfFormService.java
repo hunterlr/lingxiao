@@ -57,6 +57,9 @@ public class WfFormService {
     /** 金额分支示例表单 */
     public static final String DEMO_AMOUNT_FORM_KEY = "demo_amount_form";
 
+    /** 角色 / 部门审批示例表单 */
+    public static final String DEMO_CANDIDATE_FORM_KEY = "demo_candidate_form";
+
     private final WfFormMapper formMapper;
 
     private final WfFormVersionMapper versionMapper;
@@ -269,6 +272,8 @@ public class WfFormService {
                 "内置示例，与 demo_orsign 流程配套：任意一人通过即可");
         ensureForm(DEMO_AMOUNT_FORM_KEY, "示例：报销申请", amountSchema(),
                 "内置示例，与 demo_amount 流程配套：金额大于 5000 走总经理");
+        ensureForm(DEMO_CANDIDATE_FORM_KEY, "示例：部门/角色审批", candidateSchema(),
+                "内置示例，与 demo_candidate 流程配套：按角色或部门派发，需认领");
     }
 
     private void ensureForm(String formKey, String name, FormSchema schema, String remark) {
@@ -336,6 +341,21 @@ public class WfFormService {
                 userField("boss", "总经理", false),
                 textareaField("reason", "报销事由", 500)
         ));
+        return schema;
+    }
+
+    private FormSchema candidateSchema() {
+        FormField group = new FormField();
+        group.setKey("candidateGroup");
+        group.setLabel("候选组（role:1 或 dept:1）");
+        group.setType(WfFormValidator.TYPE_INPUT);
+        group.setRequired(true);
+        group.setMaxLength(32);
+        group.setPattern("^(role|dept):[0-9]+$");
+        group.setDefaultValue("dept:1");
+
+        FormSchema schema = new FormSchema();
+        schema.setFields(Arrays.asList(group, textareaField("reason", "申请事由", 500)));
         return schema;
     }
 

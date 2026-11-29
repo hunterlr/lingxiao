@@ -69,6 +69,10 @@ export function listDone(params) {
   return http.get('/admin/workflow/task/done', { params })
 }
 
+export function claimTask(taskId) {
+  return http.post(`/admin/workflow/task/${taskId}/claim`)
+}
+
 export function completeTask(taskId, data) {
   return http.post(`/admin/workflow/task/${taskId}/complete`, data)
 }

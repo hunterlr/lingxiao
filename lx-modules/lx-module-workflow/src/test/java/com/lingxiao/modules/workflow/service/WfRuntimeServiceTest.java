@@ -8,17 +8,23 @@ import com.lingxiao.modules.workflow.dto.StartProcessCmd;
 import com.lingxiao.modules.workflow.dto.StartProcessRequest;
 import com.lingxiao.modules.workflow.entity.WfForm;
 import com.lingxiao.modules.workflow.entity.WfProcessDef;
+import com.lingxiao.common.core.domain.PageResult;
+import com.lingxiao.modules.workflow.dto.TaskVO;
 import com.lingxiao.modules.workflow.spi.WorkflowEngine;
+import com.lingxiao.modules.workflow.spi.WorkflowIdentityProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,7 +54,8 @@ class WfRuntimeServiceTest {
         formService = mock(WfFormService.class);
         engine = mock(WorkflowEngine.class);
         service = new WfRuntimeService(processService, formService,
-                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class));
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class),
+                mock(org.springframework.beans.factory.ObjectProvider.class));
     }
 
     private WfProcessDef def(String formKey) {
@@ -66,6 +73,48 @@ class WfRuntimeServiceTest {
         request.setFormData(formData);
         request.setAssigneeNames(Collections.singletonMap("10", "张三"));
         return request;
+    }
+
+    private WorkflowIdentityProvider provider(String... groups) {
+        WorkflowIdentityProvider provider = mock(WorkflowIdentityProvider.class);
+        when(provider.candidateGroupsOf(1L)).thenReturn(Arrays.asList(groups));
+        return provider;
+    }
+
+    private WfRuntimeService withProvider(WorkflowIdentityProvider provider) {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<WorkflowIdentityProvider> objectProvider =
+                mock(org.springframework.beans.factory.ObjectProvider.class);
+        when(objectProvider.getIfAvailable()).thenReturn(provider);
+        return new WfRuntimeService(processService, formService,
+                new WfFormValidator(new ObjectMapper()), engine, mock(WfBusinessService.class), objectProvider);
+    }
+
+    @Test
+    void claimPassesCandidateGroupsToEngine() {
+        WfRuntimeService withGroups = withProvider(provider("role:1", "dept:5"));
+
+        withGroups.claim("t1", 1L);
+
+        verify(engine).claim("t1", 1L, Arrays.asList("role:1", "dept:5"));
+    }
+
+    @Test
+    void todoFillsCandidateLabels() {
+        WorkflowIdentityProvider provider = provider("dept:5");
+        when(provider.describeGroup("dept:5")).thenReturn("部门「研发部」");
+        WfRuntimeService withGroups = withProvider(provider);
+
+        TaskVO row = new TaskVO();
+        row.setTaskId("t1");
+        row.setClaimed(false);
+        row.setCandidateGroups(Collections.singletonList("dept:5"));
+        when(engine.pageTodo(1L, Arrays.asList("dept:5"), null, 1, 10))
+                .thenReturn(com.lingxiao.common.core.domain.PageResult.of(1, 1, 10, Collections.singletonList(row)));
+
+        PageResult<TaskVO> result = withGroups.todo(1L, null, 1, 10);
+
+        assertEquals("部门「研发部」", result.getRecords().get(0).getCandidateLabels().get(0));
     }
 
     @Test

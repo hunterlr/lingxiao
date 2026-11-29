@@ -48,6 +48,15 @@ public class WfTaskController {
         return R.ok(runtimeService.done(LoginHelper.getUserId(), keyword, pageNum, pageSize));
     }
 
+    /** 认领候选任务：认领后归属本人，其他人不再看到 */
+    @RequiresPermission("platform:workflow:task:claim")
+    @Log(title = "审批任务", businessType = BusinessType.UPDATE)
+    @PostMapping("/{taskId}/claim")
+    public R<Void> claim(@PathVariable String taskId) {
+        runtimeService.claim(taskId, LoginHelper.getUserId());
+        return R.ok();
+    }
+
     @RequiresPermission("platform:workflow:task:complete")
     @Log(title = "审批任务", businessType = BusinessType.UPDATE)
     @PostMapping("/{taskId}/complete")

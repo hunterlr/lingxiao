@@ -23,10 +23,30 @@
         <el-table-column prop="processName" :label="t('page.workflow.processName')" min-width="140" />
         <el-table-column prop="taskName" :label="t('page.workflow.node')" min-width="120" />
         <el-table-column prop="initiatorName" :label="t('page.workflow.initiator')" width="120" />
+        <el-table-column :label="t('page.workflow.candidate')" min-width="180">
+          <template #default="{ row }">
+            <el-tag v-if="row.claimed === false" type="warning" size="small" effect="plain">
+              {{ t('page.workflow.unclaimed') }}
+            </el-tag>
+            <span v-else class="text-secondary">{{ t('page.workflow.claimed') }}</span>
+            <span v-if="row.candidateLabels?.length" class="candidate-labels">
+              {{ row.candidateLabels.join('、') }}
+            </span>
+          </template>
+        </el-table-column>
         <el-table-column prop="createTime" :label="t('page.workflow.arrivedAt')" width="170" />
         <el-table-column :label="t('common.operation')" width="160" fixed="right">
           <template #default="{ row }">
             <div class="table-actions">
+              <el-button
+                v-if="row.claimed === false"
+                v-hasPerm="'platform:workflow:task:claim'"
+                link
+                type="warning"
+                @click="handleClaim(row)"
+              >
+                {{ t('page.workflow.claim') }}
+              </el-button>
               <el-button v-hasPerm="'platform:workflow:task:complete'" link type="primary" @click="openHandle(row)">
                 {{ t('page.workflow.handle') }}
               </el-button>
@@ -92,7 +112,7 @@ import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Refresh, Search } from '@element-plus/icons-vue'
-import { completeTask, listTodo, rejectTask } from '@/api/workflow'
+import { claimTask, completeTask, listTodo, rejectTask } from '@/api/workflow'
 import WorkflowInstanceDrawer from '@/components/WorkflowInstanceDrawer.vue'
 
 /**
@@ -143,6 +163,12 @@ function openHandle(row) {
   handleVisible.value = true
 }
 
+async function handleClaim(row) {
+  await claimTask(row.taskId)
+  ElMessage.success(t('page.workflow.claimSuccess'))
+  loadList()
+}
+
 async function submit(action) {
   submitting.value = true
   try {
@@ -170,6 +196,12 @@ function openDetail(row) {
 </script>
 
 <style scoped>
+.candidate-labels {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
 .handle-summary {
   margin-bottom: 16px;
 }

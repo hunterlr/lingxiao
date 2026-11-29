@@ -23,6 +23,7 @@ import org.flowable.engine.repository.Deployment;
 import org.flowable.engine.repository.ProcessDefinition;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.engine.task.Comment;
+import org.flowable.identitylink.api.IdentityLink;
 import org.flowable.task.api.Task;
 import org.flowable.task.api.TaskQuery;
 import org.flowable.task.api.history.HistoricTaskInstance;
@@ -150,8 +151,26 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     }
 
     @Override
-    public void complete(String taskId, Long userId, String comment) {
-        Task task = mustOwnTask(taskId, userId);
+    public void claim(String taskId, Long userId, List<String> groupKeys) {
+        Task task = taskService().createTaskQuery().taskId(taskId).singleResult();
+        if (task == null) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "任务不存在或已办理");
+        }
+        if (task.getAssignee() != null) {
+            if (String.valueOf(userId).equals(task.getAssignee())) {
+                return;
+            }
+            throw new ServiceException(ErrorCode.FORBIDDEN, "任务已被他人认领");
+        }
+        if (!isCandidate(task, userId, groupKeys)) {
+            throw new ServiceException(ErrorCode.FORBIDDEN, "只有候选人可以认领该任务");
+        }
+        taskService().claim(taskId, String.valueOf(userId));
+    }
+
+    @Override
+    public void complete(String taskId, Long userId, List<String> groupKeys, String comment) {
+        Task task = mustResolveTask(taskId, userId, groupKeys);
         if (StringUtils.hasText(comment)) {
             taskService().addComment(taskId, task.getProcessInstanceId(), comment);
         }
@@ -159,8 +178,8 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     }
 
     @Override
-    public void reject(String taskId, Long userId, String comment) {
-        Task task = mustOwnTask(taskId, userId);
+    public void reject(String taskId, Long userId, List<String> groupKeys, String comment) {
+        Task task = mustResolveTask(taskId, userId, groupKeys);
         String text = StringUtils.hasText(comment) ? comment : "";
         taskService().addComment(taskId, task.getProcessInstanceId(), text);
         runtimeService().deleteProcessInstance(task.getProcessInstanceId(),
@@ -189,14 +208,18 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     // ------------------------------------------------------------------ 查询
 
     @Override
-    public PageResult<TaskVO> pageTodo(Long userId, String keyword, long pageNum, long pageSize) {
+    public PageResult<TaskVO> pageTodo(Long userId, List<String> groupKeys, String keyword, long pageNum, long pageSize) {
         long current = Math.max(pageNum, 1);
         long size = Math.min(Math.max(pageSize, 1), 100);
+        // 三种来源合并：指定给我、我是候选人、我属于某个候选组（角色 / 部门）
         TaskQuery query = taskService().createTaskQuery()
-                .taskAssignee(String.valueOf(userId))
-                .orderByTaskCreateTime().desc();
+                .or().taskAssignee(String.valueOf(userId)).taskCandidateUser(String.valueOf(userId));
+        if (groupKeys != null && !groupKeys.isEmpty()) {
+            query.taskCandidateGroupIn(groupKeys);
+        }
+        query.endOr().orderByTaskCreateTime().desc();
         if (StringUtils.hasText(keyword)) {
-            query.or().taskNameLike("%" + keyword + "%").processDefinitionNameLike("%" + keyword + "%").endOr();
+            query.taskNameLike("%" + keyword + "%");
         }
         long total = query.count();
         List<Task> tasks = query.listPage((int) ((current - 1) * size), (int) size);
@@ -213,6 +236,10 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
             vo.setInitiatorName(stringVar(taskService().getVariable(task.getId(), "initiatorName")));
             vo.setAssignee(task.getAssignee());
             vo.setAssigneeName(nameOfAssignee(taskService().getVariable(task.getId(), VAR_NAMES), task.getAssignee()));
+            vo.setClaimed(task.getAssignee() != null);
+            if (task.getAssignee() == null) {
+                vo.setCandidateGroups(candidateGroupsOf(task.getId()));
+            }
             vo.setCreateTime(toLocal(task.getCreateTime()));
             rows.add(vo);
         }
@@ -288,15 +315,45 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
 
     // ------------------------------------------------------------------ 内部
 
-    private Task mustOwnTask(String taskId, Long userId) {
+    /** 任务上挂的候选组（角色 / 部门），只用于前端显示 */
+    private List<String> candidateGroupsOf(String taskId) {
+        List<String> groups = new ArrayList<>();
+        for (IdentityLink link : taskService().getIdentityLinksForTask(taskId)) {
+            if ("candidate".equals(link.getType()) && link.getGroupId() != null) {
+                groups.add(link.getGroupId());
+            }
+        }
+        return groups;
+    }
+
+    private Task mustResolveTask(String taskId, Long userId, List<String> groupKeys) {
         Task task = taskService().createTaskQuery().taskId(taskId).singleResult();
         if (task == null) {
             throw new ServiceException(ErrorCode.BAD_REQUEST, "任务不存在或已办理");
         }
-        if (!String.valueOf(userId).equals(task.getAssignee())) {
+        if (String.valueOf(userId).equals(task.getAssignee())) {
+            return task;
+        }
+        if (task.getAssignee() != null) {
             throw new ServiceException(ErrorCode.FORBIDDEN, "只有当前审批人可以办理该任务");
         }
+        // 候选任务：先确认资格再认领，认领后归属本人
+        if (!isCandidate(task, userId, groupKeys)) {
+            throw new ServiceException(ErrorCode.FORBIDDEN, "只有候选人可以办理该任务");
+        }
+        taskService().claim(taskId, String.valueOf(userId));
         return task;
+    }
+
+    /** 是否候选人：直接候选人或命中任一候选组 */
+    private boolean isCandidate(Task task, Long userId, List<String> groupKeys) {
+        TaskQuery query = taskService().createTaskQuery().taskId(task.getId())
+                .or().taskCandidateUser(String.valueOf(userId));
+        if (groupKeys != null && !groupKeys.isEmpty()) {
+            query.taskCandidateGroupIn(groupKeys);
+        }
+        query.endOr();
+        return query.count() > 0;
     }
 
     private HistoricProcessInstance mustGetInstance(String processInstanceId) {

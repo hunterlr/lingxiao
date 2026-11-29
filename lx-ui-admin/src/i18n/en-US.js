@@ -1618,6 +1618,12 @@ export default {
       detailTitle: "Process detail",
       timeline: "Progress",
       withdraw: "Withdraw",
+
+      candidate: "Candidates",
+      unclaimed: "Unclaimed",
+      claimed: "Claimed",
+      claim: "Claim",
+      claimSuccess: "Claimed; you can handle it now",
       statusRunning: "In review",
       statusCompleted: "Completed",
       statusRejected: "Rejected",

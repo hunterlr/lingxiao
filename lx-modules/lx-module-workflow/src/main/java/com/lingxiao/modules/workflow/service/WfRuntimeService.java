@@ -13,14 +13,19 @@ import com.lingxiao.modules.workflow.dto.TaskVO;
 import com.lingxiao.modules.workflow.entity.WfForm;
 import com.lingxiao.modules.workflow.entity.WfProcessDef;
 import com.lingxiao.modules.workflow.spi.WorkflowEngine;
+import com.lingxiao.modules.workflow.spi.WorkflowIdentityProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -44,6 +49,9 @@ public class WfRuntimeService {
     private final WorkflowEngine engine;
 
     private final WfBusinessService businessService;
+
+    /** 身份桥可能不存在（未接入 system 数据），此时只按 assignee 查 */
+    private final ObjectProvider<WorkflowIdentityProvider> identityProvider;
 
     /**
      * 发起流程：校验表单 → 启动实例 → 落实例表单快照，同一事务。
@@ -109,7 +117,25 @@ public class WfRuntimeService {
     }
 
     public PageResult<TaskVO> todo(Long userId, String keyword, long pageNum, long pageSize) {
-        return engine.pageTodo(userId, keyword, pageNum, pageSize);
+        List<String> groups = candidateGroupsOf(userId);
+        PageResult<TaskVO> page = engine.pageTodo(userId, groups, keyword, pageNum, pageSize);
+        for (TaskVO row : page.getRecords()) {
+            List<String> labels = new ArrayList<>();
+            if (row.getCandidateGroups() != null) {
+                for (String group : row.getCandidateGroups()) {
+                    labels.add(identityProvider.getIfAvailable() == null
+                            ? group : identityProvider.getIfAvailable().describeGroup(group));
+                }
+            }
+            row.setCandidateLabels(labels);
+        }
+        return page;
+    }
+
+    /** 候选组：没有身份桥时退化为空，只按 assignee 查 */
+    private List<String> candidateGroupsOf(Long userId) {
+        WorkflowIdentityProvider provider = identityProvider.getIfAvailable();
+        return provider == null ? Collections.emptyList() : provider.candidateGroupsOf(userId);
     }
 
     public PageResult<TaskVO> done(Long userId, String keyword, long pageNum, long pageSize) {
@@ -129,14 +155,18 @@ public class WfRuntimeService {
 
     public void complete(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
-        engine.complete(taskId, userId, comment);
+        engine.complete(taskId, userId, candidateGroupsOf(userId), comment);
         businessService.afterCompleted(processInstanceId, comment);
     }
 
     public void reject(String taskId, Long userId, String comment) {
         String processInstanceId = processInstanceIdOf(taskId);
-        engine.reject(taskId, userId, comment);
+        engine.reject(taskId, userId, candidateGroupsOf(userId), comment);
         businessService.afterCompleted(processInstanceId, comment);
+    }
+
+    public void claim(String taskId, Long userId) {
+        engine.claim(taskId, userId, candidateGroupsOf(userId));
     }
 
     public void withdraw(String processInstanceId, Long userId) {

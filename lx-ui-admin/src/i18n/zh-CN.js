@@ -1620,6 +1620,12 @@ export default {
       detailTitle: "流程详情",
       timeline: "流程进度",
       withdraw: "撤回",
+
+      candidate: "候选人",
+      unclaimed: "待认领",
+      claimed: "已认领",
+      claim: "认领",
+      claimSuccess: "已认领，现在可以办理",
       statusRunning: "审批中",
       statusCompleted: "已完成",
       statusRejected: "已驳回",

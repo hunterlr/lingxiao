@@ -7,14 +7,17 @@ import com.lingxiao.modules.workflow.dto.InstanceVO;
 import com.lingxiao.modules.workflow.dto.StartProcessCmd;
 import com.lingxiao.modules.workflow.dto.TaskVO;
 
+import java.util.List;
+
 /**
  * 工作流引擎 SPI。
  *
  * <p>业务代码只依赖本接口，不直接注入 Flowable 的 {@code RuntimeService} /
  * {@code TaskService}。换引擎时只改 {@code FlowableWorkflowEngine}。</p>
  *
- * <p>第一刀只覆盖：部署 / 发起 / 待办 / 已办 / 我发起的 / 详情 / 同意 / 驳回 / 撤回。
- * 转办、加签、流程图等方法等后续刀再补，不在这里留空实现。</p>
+ * <p>第三刀起任务支持两种归属：指定人（assignee）与候选组（角色 / 部门）。
+ * 候选任务的办理需要先认领，因此办理类方法都要带 {@code groupKeys}——
+ * 它由 {@link WorkflowIdentityProvider} 提供，引擎不自己查组织数据。</p>
  */
 public interface WorkflowEngine {
 
@@ -33,16 +36,19 @@ public interface WorkflowEngine {
     /** 任务所属的流程实例 ID；任务不存在时抛业务异常。 */
     String processInstanceIdOfTask(String taskId);
 
-    /** 同意：写意见并完成任务。 */
-    void complete(String taskId, Long userId, String comment);
+    /** 认领候选任务；已被他人认领时拒绝。 */
+    void claim(String taskId, Long userId, List<String> groupKeys);
 
-    /** 驳回：写意见并终止流程（第一刀驳回即终止）。 */
-    void reject(String taskId, Long userId, String comment);
+    /** 同意：未认领的先认领，再写意见并完成任务。 */
+    void complete(String taskId, Long userId, List<String> groupKeys, String comment);
+
+    /** 驳回：写意见并终止流程（驳回即终止）。 */
+    void reject(String taskId, Long userId, List<String> groupKeys, String comment);
 
     /** 撤回：仅发起人，且还没有任何任务被办理过。 */
     void withdraw(String processInstanceId, Long userId);
 
-    PageResult<TaskVO> pageTodo(Long userId, String keyword, long pageNum, long pageSize);
+    PageResult<TaskVO> pageTodo(Long userId, List<String> groupKeys, String keyword, long pageNum, long pageSize);
 
     PageResult<TaskVO> pageDone(Long userId, String keyword, long pageNum, long pageSize);
 

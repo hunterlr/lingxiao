@@ -63,6 +63,8 @@ public class WfProcessService {
                     WfFormService.DEMO_ORSIGN_FORM_KEY, "内置示例：或签，首人通过"),
             new DemoProcess("demo_amount", "processes/demo_amount.bpmn20.xml",
                     WfFormService.DEMO_AMOUNT_FORM_KEY, "内置示例：金额大于 5000 走总经理"),
+            new DemoProcess("demo_candidate", "processes/demo_candidate.bpmn20.xml",
+                    WfFormService.DEMO_CANDIDATE_FORM_KEY, "内置示例：按角色 / 部门派发候选任务"),
             // 业务审核流程：由 CMS「提交审核」启动，不绑定动态表单
             new DemoProcess("cms_article_audit", "processes/cms_article_audit.bpmn20.xml",
                     null, "内置流程：文章内容审核")

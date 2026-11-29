@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:flowable="http://flowable.org/bpmn"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             targetNamespace="http://lingxiao.com/workflow">
+
+  <!--
+    内置示例：角色 / 部门审批。
+    candidateGroup 来自表单字段（形如 role:1 / dept:1），任务不设 assignee，
+    候选人认领后归属本人；部门按整棵子树匹配。
+  -->
+  <process id="demo_candidate" name="示例：角色/部门审批" isExecutable="true">
+    <startEvent id="start" name="发起"/>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="groupAudit"/>
+
+    <userTask id="groupAudit" name="部门/角色审批" flowable:candidateGroups="${candidateGroup}"/>
+
+    <sequenceFlow id="flow2" sourceRef="groupAudit" targetRef="end"/>
+    <endEvent id="end" name="结束"/>
+  </process>
+</definitions>

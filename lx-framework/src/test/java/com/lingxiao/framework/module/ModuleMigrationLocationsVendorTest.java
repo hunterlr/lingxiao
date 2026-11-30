@@ -8,9 +8,10 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 多库迁移目录：厂商子目录存在时优先，MySQL 永远走模块目录本身。
+ * 多库迁移目录：非 MySQL 用平行目录 db/migration-<vendor>/<module>；
+ * MySQL 只扫 db/migration/<module>，绝不碰厂商目录。
  */
-@DisplayName("ModuleMigrationLocations 厂商子目录")
+@DisplayName("ModuleMigrationLocations 厂商目录")
 class ModuleMigrationLocationsVendorTest {
 
     private LxModuleProperties properties() {
@@ -26,37 +27,29 @@ class ModuleMigrationLocationsVendorTest {
     }
 
     @Test
-    @DisplayName("PostgreSQL 优先使用 db/migration/<module>/postgresql")
-    void vendorDirectoryTakesPrecedence() {
-        List<String> locations = ModuleMigrationLocations.build(properties(), "postgresql",
-                path -> !path.endsWith("/postgresql") ? pathExists(path) : true);
+    @DisplayName("PostgreSQL 使用 db/migration-postgresql/<module>")
+    void vendorDirectoryIsParallelTree() {
+        List<String> locations = ModuleMigrationLocations.build(properties(), "postgresql", path -> true);
 
-        assertThat(locations).contains(
-                "classpath:db/migration/cms/postgresql");
+        assertThat(locations).contains("classpath:db/migration-postgresql/cms");
         assertThat(locations).doesNotContain("classpath:db/migration/cms");
     }
 
     @Test
-    @DisplayName("厂商目录不存在时回落到模块目录")
-    void fallsBackToModuleDirectory() {
+    @DisplayName("厂商目录不存在时跳过，不回落到 MySQL 脚本")
+    void missingVendorDirectoryIsSkipped() {
         List<String> locations = ModuleMigrationLocations.build(properties(), "dm",
-                path -> pathExists(path) && !path.endsWith("/dm"));
+                path -> !path.startsWith("db/migration-dm/"));
 
-        assertThat(locations).contains("classpath:db/migration/cms");
+        assertThat(locations).isEmpty();
     }
 
     @Test
-    @DisplayName("MySQL 即使存在同名子目录也不使用，避免历史 checksum 对不上")
-    void mysqlNeverUsesVendorSubdirectory() {
+    @DisplayName("MySQL 只扫 db/migration/<module>")
+    void mysqlNeverUsesVendorDirectory() {
         List<String> locations = ModuleMigrationLocations.build(properties(), "mysql", path -> true);
 
         assertThat(locations).contains("classpath:db/migration/cms");
-        assertThat(locations).doesNotContain("classpath:db/migration/cms/mysql");
-    }
-
-    private boolean pathExists(String path) {
-        return path.equals("db/migration/system")
-                || path.equals("db/migration/file")
-                || path.equals("db/migration/cms");
+        assertThat(locations).doesNotContain("classpath:db/migration-postgresql/cms");
     }
 }

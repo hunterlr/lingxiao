@@ -93,7 +93,10 @@ java -jar lx-boot/target/lingxiao.jar --lx.captcha.enabled=false
 **数据库**
 
 - Flyway 脚本放各模块 `src/main/resources/db/migration/<module>/`，**只新增、不改历史脚本**。
-- 版本号全模块共用一个序列，当前最大 **V42**，下一个 **V43**；开工前仍以脚本目录为准。
+- 版本号全模块共用一个序列，当前最大 **V55**，下一个 **V56**；开工前仍以脚本目录为准。
+- 多库：MySQL 走 `db/migration/<module>`（历史路径，**永远不放厂商子目录**，否则 MySQL 启动会混扫）；
+  PostgreSQL / 达梦走平行目录 `db/migration-postgresql/<module>`、`db/migration-dm/<module>`。
+  新增 MySQL 迁移后要跑 `node tools/sql-convert/convert-to-postgres.mjs` 并抽检；迁移目录变动后必须 `clean package`。
 - 多库兼容：不用 `find_in_set`、`ON DUPLICATE KEY`、`INSERT IGNORE`、`LIMIT`；
   幂等插入用 `INSERT … SELECT … WHERE NOT EXISTS`（V36 起个别历史脚本用了 `INSERT IGNORE`，不改，但新脚本回到标准 SQL）。
 - 部门 / 栏目树用闭包表；主键雪花 ID，前端与脚本一律按字符串比较。

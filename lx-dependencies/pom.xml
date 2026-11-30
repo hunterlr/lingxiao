@@ -42,6 +42,8 @@
         <caffeine.version>2.9.3</caffeine.version>
         <jsoup.version>1.17.2</jsoup.version>
         <mysql.version>8.0.33</mysql.version>
+        <!-- PostgreSQL 驱动：16 服务端 + JDK 8 兼容线（42.7.x 仍支持 Java 8） -->
+        <postgresql.version>42.7.3</postgresql.version>
         <lombok.version>1.18.30</lombok.version>
         <!-- SpringDoc 1.7.x 是兼容 Spring Boot 2.7 的最后一组 1.x 版本 -->
         <springdoc.version>1.7.0</springdoc.version>
@@ -208,6 +210,11 @@
                 <groupId>com.mysql</groupId>
                 <artifactId>mysql-connector-j</artifactId>
                 <version>${mysql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql.version}</version>
             </dependency>
 
             <!-- SpringDoc：按 Controller 生成 OpenAPI 3 文档；Knife4j 的底层实现 -->

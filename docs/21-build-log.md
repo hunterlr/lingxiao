@@ -6987,9 +6987,8 @@ catalog ä¼šæŠŠåŒå®žä¾‹**å…¶å®ƒåº“**çš„è¡¨ä¹Ÿç®—è¿›æ¥ï¼Œå¼€å‘åº“é‡Œæ­£å¥½æœ‰ `
 - `lx-common-core` æ–°å¢ž `DatabaseVendor` / `DatabaseVendors`ï¼š`lx.db.vendor` ä¼˜å…ˆï¼Œ
   å¦åˆ™è¯» `DatabaseMetaData.getDatabaseProductName()`ï¼›éƒ½ä¸è®¤è¯†ç›´æŽ¥ `IllegalStateException`ï¼Œä¸çŒœã€‚
 - `MybatisPlusConfig` çš„ `DbType` ç”± `DatabaseVendor` å†³å®šï¼›æ–°å¢ž `databaseVendor` Beanã€‚
-- Flywayï¼š`ModuleMigrationLocations` æ”¯æŒ `db/migration/<module>/<vendor>` ä¼˜å…ˆï¼›
-  **MySQL æ°¸è¿œèµ°æ¨¡å—ç›®å½•**ï¼ˆåŽ†å²è¿ç§»éƒ½åœ¨é‚£ï¼Œæ¢ç›®å½•ä¼šå¯¼è‡´ checksum å¯¹ä¸ä¸Šï¼‰ï¼›
-  history è¡¨æŒ‰åŽ‚å•†åˆ†å¼€ï¼ŒMySQL æ²¿ç”¨æ—§åã€‚
+- Flywayï¼š`ModuleMigrationLocations` æ”¯æŒåŽ‚å•†ç›®å½•ï¼›**MySQL æ°¸è¿œèµ°æ¨¡å—ç›®å½•**ï¼ˆåŽ†å²è¿ç§»éƒ½åœ¨é‚£ï¼Œæ¢ç›®å½•ä¼šå¯¼è‡´ checksum å¯¹ä¸ä¸Šï¼‰ï¼›
+  history è¡¨æŒ‰åŽ‚å•†åˆ†å¼€ï¼ŒMySQL æ²¿ç”¨æ—§åã€‚M3 å®žæµ‹åŽæŠŠéž MySQL ç›®å½•æ”¹ä¸ºå¹³è¡Œç»“æž„ `db/migration-<vendor>/<module>`ã€‚
 
 **M2 æ¸…ç†æ–¹è¨€ç‚¹**
 
@@ -7009,3 +7008,30 @@ catalog ä¼šæŠŠåŒå®žä¾‹**å…¶å®ƒåº“**çš„è¡¨ä¹Ÿç®—è¿›æ¥ï¼Œå¼€å‘åº“é‡Œæ­£å¥½æœ‰ `
 - 11 å¥—å›žå½’è„šæœ¬å…¨éƒ¨é€€å‡ºç  0ã€‚
 
 **æ²¡åš**ï¼šPG / DM è¿ç§»è„šæœ¬ä¸Žå®žæœºéªŒè¯ï¼ˆM3/M4ï¼‰ã€‚
+## 84. ¶à¿â M3£ºPostgreSQL Ç¨ÒÆÓëÊµ²â£¨2026-12-01£©
+
+·½°¸¼û `docs/14` ¡ì17£¬ÂäµØ¼ÇÂ¼¼û ¡ì17.11£¬Íê³É¼ÇÂ¼¼û `docs/13` ¡ì12.56¡£
+
+**×ª»»Æ÷**
+
+`tools/sql-convert/convert-to-postgres.mjs`£º°Ñ `db/migration/<module>/V*.sql` ×ª³É
+`db/migration-postgresql/<module>/`£¬55 ¸öÎÄ¼þ°æ±¾ºÅ²»±ä¡£³ý±í½á¹¹¡¢×¢ÊÍ¡¢×ÔÔö¡¢`NOW(3)` Ö®Íâ£¬
+Êµ²â²¹ÁË `IF()` ¡ú `CASE WHEN`¡¢`IFNULL` ¡ú `COALESCE`¡¢`UUID_SHORT()` ¡ú Ëæ»ú bigint¡¢
+`INSERT IGNORE`/`ON DUPLICATE` ¡ú `ON CONFLICT`¡¢`UPDATE ¡­ JOIN` ¡ú `UPDATE ¡­ FROM`¡¢
+`DELETE ¡­ JOIN` ¡ú `DELETE ¡­ USING`¡¢`DROP INDEX ¡­ ON` ¡ú `DROP INDEX`¡£
+×ª»»ºó×Ô¼ì MySQL ×¨ÓÐ²ÐÁô£¬ÓÐ²ÐÁôÖ±½ÓÊ§°Ü¡£
+
+**Ä¿Â¼¸ÄÎªÆ½ÐÐ½á¹¹**
+
+Ô­¼Æ»® `db/migration/<module>/postgresql/`£¬µ« Flyway »áµÝ¹éÉ¨Ä£¿éÄ¿Â¼£¬MySQL Æô¶¯Ê±°Ñ PG µÄ
+`V1__` Ò²É¨½øÀ´£¬±¨ ¡°Found more than one migration with version 1¡±¡£¸Ä³É
+`db/migration-postgresql/<module>/`£¬²¢ÈÃ·Ç MySQL ³§ÉÌÖ»È¡Æ½ÐÐÄ¿Â¼¡¢²»»ØÂä¡£
+°á¼Òºó±ØÐë `clean package`£¬·ñÔò `target/classes` ÀïµÄ¾ÉÄ¿Â¼»á±»´ò½ø jar ¸´ÏÖ³åÍ»¡£
+
+**ÑéÖ¤£¨PG 16.4 ±ãÐ¯°æ£¬5433£¬²âÍêÒÑÉ¾£©**
+
+- 55 ¸ö½Å±¾°´°æ±¾Ë³ÐòÔÚ¿Õ¿âÖ´ÐÐ£º`files=55 OK=55 failed=0`¡£
+- Flyway Ç¨ÒÆµ½ V55£»99 ÕÅ±í£¨º¬ 30 ÕÅ `ACT_*`£©¡¢185 ²Ëµ¥¡¢38 ²ÎÊý¡¢348 ¶àÓïÑÔ¼ü¡£
+- Ó¦ÓÃÆô¶¯ `vendor=postgresql`¡¢`history=flyway_postgresql_history`£»µÇÂ¼Óë¹¤×÷Á÷/±íµ¥ÁÐ±íÕý³£¡£
+- ¶Ëµ½¶Ë 23/23£º·¢Æð ¡ú Á½¼¶ÉóÅú ¡ú Ê±¼äÏß ¡ú »áÇ©/»òÇ©/Ìõ¼þ ¡ú CMS Ìá½»ÉóºË ¡ú Í¬ÒâÉÏÏß¡£
+- MySQL 5.7 »Ø¹é£ºclean build ºó 392 Ïî / 67 ÀàÈ«ÂÌ£¬Æô¶¯ + µÇÂ¼ + Á÷³Ì/±íµ¥Ã°ÑÌÍ¨¹ý¡£

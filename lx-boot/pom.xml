@@ -105,6 +105,13 @@
             <artifactId>mysql-connector-j</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <!-- Spring Boot 2.7 管理的是 42.3.8，对 PG16 偏旧；显式钉到 42.7.x -->
+            <version>42.7.3</version>
+            <scope>runtime</scope>
+        </dependency>
 
         <!--
           接口文档：Knife4j 4.4.0 + SpringDoc 1.7.0。

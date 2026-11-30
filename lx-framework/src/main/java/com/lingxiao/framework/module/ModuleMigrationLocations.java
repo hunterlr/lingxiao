@@ -13,13 +13,13 @@ import java.util.stream.Collectors;
  * 基座模块 {@code system} / {@code file} 永远参与；其它模块只有
  * {@code lx.module.modules.<code>.enabled=true} 且目录真实存在时才加入。</p>
  *
- * <p>多库：厂商子目录 {@code db/migration/<module>/<vendor>} 存在时优先用它，
- * 否则回落到模块目录。MySQL 永远走模块目录本身——历史迁移都在那里，
- * 换成 vendor 子目录会导致已有库 checksum 对不上。</p>
+ * <p>多库：非 MySQL 厂商用平行目录 {@code db/migration-<vendor>/<module>}，
+ * 不用模块目录下的子目录——Flyway 会递归扫描模块目录，{@code db/migration/cms}
+ * 里若放 {@code postgresql/} 子目录，MySQL 启动时会把两套 V1 都当迁移，
+ * 报 “Found more than one migration with version 1”。MySQL 永远只扫
+ * {@code db/migration/<module>}。</p>
  */
 public final class ModuleMigrationLocations {
-
-    private static final String PREFIX = "classpath:db/migration/";
 
     private ModuleMigrationLocations() {
     }
@@ -65,11 +65,13 @@ public final class ModuleMigrationLocations {
 
     private static String resolveLocation(String code, String vendorCode,
                                           Predicate<String> directoryExists) {
-        String base = "db/migration/" + code;
         boolean mysql = vendorCode == null || "mysql".equalsIgnoreCase(vendorCode);
-        if (!mysql && directoryExists.test(base + "/" + vendorCode)) {
-            return PREFIX + code + "/" + vendorCode;
+        if (mysql) {
+            String dir = "db/migration/" + code;
+            return directoryExists.test(dir) ? "classpath:" + dir : null;
         }
-        return directoryExists.test(base) ? PREFIX + code : null;
+        // 非 MySQL：只认平行目录；缺失即跳过，绝不回落到 MySQL 脚本
+        String dir = "db/migration-" + vendorCode + "/" + code;
+        return directoryExists.test(dir) ? "classpath:" + dir : null;
     }
 }

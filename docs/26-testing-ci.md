@@ -68,7 +68,11 @@ mvn -B -ntp -DskipTests package
 
 ---
 
-## 3. 当前测试清单（392 项 / 67 个类，2026-11-30 实测）
+## 3. 当前测试清单（392 项 / 67 个类，2026-12-01 实测）
+
+> 多库（`docs/14` §17）没有独立的单测目录：方言识别与迁移目录选择已进 `lx-common-core` / `lx-framework` 单测；
+> PostgreSQL 的迁移与运行期由实测覆盖——55 个脚本在 PG 16 空库全量执行（55/55）、Flyway 到 V55、
+> 端到端 23 条（`.local/m3-e2e.sh`，不入 git）。达梦未有实例，暂无任何运行期证据。
 
 > 工作流 B2（会签 / 或签 / 条件分支）与 C2（退回上一节点）是引擎行为，没有新增单测，
 > 分别由 `.local/wf-sign-check.mjs` 28 条、`.local/wf-return-check.mjs` 18 条集成断言覆盖（不入 git）。

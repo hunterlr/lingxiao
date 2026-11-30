@@ -51,7 +51,8 @@ public class LxFrameworkAutoConfiguration {
     }
 
     private boolean migrationPathExists(String relativePath) {
-        return new ClassPathResource(relativePath.startsWith(MIGRATION_ROOT)
-                ? relativePath : MIGRATION_ROOT + relativePath).exists();
+        // 非 MySQL 的平行目录是 db/migration-<vendor>/<module>，不能只看 db/migration/ 前缀
+        String path = relativePath.startsWith("db/") ? relativePath : MIGRATION_ROOT + relativePath;
+        return new ClassPathResource(path).exists();
     }
 }

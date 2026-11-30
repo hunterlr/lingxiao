@@ -1824,10 +1824,25 @@ B1 与第一刀各 23/23 回归；`mvn -o test` 357 项 / 60 类；`vite build` 
 
 | 刀 | 内容 |
 |---|---|
-| M1 | `DatabaseVendor` + `DatabaseVendors`（配置优先、元数据兜底、认不出启动失败）；`DbType` 动态；Flyway 支持 `<module>/<vendor>` 目录与按厂商 history 表；MySQL 完全沿用原目录与表名 |
+| M1 | `DatabaseVendor` + `DatabaseVendors`（配置优先、元数据兜底、认不出启动失败）；`DbType` 动态；Flyway 按厂商选目录与 history 表；MySQL 完全沿用原目录与表名（非 MySQL 目录在 M3 定为平行结构 `db/migration-<vendor>/<module>`） |
 | M2 | 4 处 `LIMIT` 改为分页/取列表首条；`ON DUPLICATE KEY` 改为先查后写 + 冲突重试；业务代码里方言关键字归零 |
 
 **验收**：`mvn -o test` 392 项 / 67 类；MySQL 5.7 启动日志 `vendor=mysql`、`history=flyway_schema_history`、
 locations 与改造前一致；11 套回归脚本全部退出码 0。
 
 **下一步**：M3 PostgreSQL（下载便携版实测，测完删除），M4 达梦（无实例，只交付脚本并标注未验证）。
+### 12.56 ��� M3��PostgreSQL Ǩ����ʵ�⣨? ��ɣ�2026-12-01��
+
+���������� `docs/14` ��17�����ϸ�ڼ� ��17.11��ʩ����־�� `docs/21` ��84��
+
+| �� | ��� |
+|---|---|
+| ת���� | `tools/sql-convert/convert-to-postgres.mjs`��55 ��Ǩ�� �� `db/migration-postgresql/<module>/`���汾�Ų��� |
+| Ŀ¼ | ƽ�нṹ���� MySQL ֻȡ `db/migration-<vendor>/<module>`����MySQL ����ԭĿ¼��checksum ���� |
+| PG 16 ʵ�� | 55/55 �ű�ִ�гɹ���Flyway �� V55��99 ����30 �� ACT_*����185 �˵���38 ������348 ���Լ� |
+| Ӧ�� | `vendor=postgresql`��`history=flyway_postgresql_history`����¼��6 ��ʾ�����̡�5 ��ʾ���������� |
+| �˵��� | 23/23������ �� �������� �� ʱ���� �� ��ǩ/��ǩ/���� �� CMS ��� �� ���ߣ� |
+| MySQL �ع� | 392 �� / 67 ��ȫ�̣�5.7 ���� + ��¼ + ð��ͨ�� |
+| ���� | PG ʵ����Լ 320MB ��װ����ɾ������Լ���� |
+
+**��һ��**��M4 ���Σ���ʵ����ֻ�����ű� + ������룬�ĵ���ע��δʵ����֤������Ȼ�� M5 ������������á���ʼ���ű���README��CI����

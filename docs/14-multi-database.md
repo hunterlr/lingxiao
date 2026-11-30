@@ -497,8 +497,8 @@ test:kingbase:  { runner: kingbase-runner }  # 厂商环境 / 自建 runner
 |---|---|---|
 | **M1 方言底座** | `DatabaseVendor` + 启动时从 JDBC URL / metadata 识别（可用 `lx.db.vendor` 覆盖）；MyBatis-Plus `DbType` 跟着变；Flyway 按厂商选 locations 与 history 表名 | MySQL 上行为完全不变；故意配错 vendor 时**启动失败**而不是猜 |
 | **M2 清理业务 SQL 方言点** | 4 处 `LIMIT` 改成 MyBatis-Plus 分页或方言方法；`ON DUPLICATE` 改“先查后写 + 唯一键重试”；`findInSet` 类工具方法进方言接口 | MySQL 现有 384 项测试与十套脚本全绿；`grep LIMIT/ON DUPLICATE` 在业务代码里归零 |
-| **M3 PostgreSQL** | 转换脚本 `tools/sql-convert` + 55 个 PG 迁移落 `db/migration/<module>/postgresql/`；本地起 PG 16 实跑 Flyway + 登录 + 工作流冒烟 | PG 全新库能迁移到 V55、登录成功、发起/审批一条流程 |
-| **M4 达梦 DM8** | 同一转换器加 DM 规则（`clob`、`number(1)`、`timestamp`、`COMMENT ON`）；脚本落 `db/migration/<module>/dm/` | **必须有 DM 实例**；没有则只交付脚本与适配代码，文档标注“未实机验证” |
+| **M3 PostgreSQL** | 转换脚本 `tools/sql-convert` + 55 个 PG 迁移落 `db/migration-postgresql/<module>/`（**不是** `<module>/postgresql/`，原因见 17.11）；本地起 PG 16 实跑 Flyway + 登录 + 工作流冒烟 | PG 全新库能迁移到 V55、登录成功、发起/审批一条流程 |
+| **M4 达梦 DM8** | 同一转换器加 DM 规则（`clob`、`number(1)`、`timestamp`、`COMMENT ON`）；脚本落 `db/migration-dm/<module>/` | **必须有 DM 实例**；没有则只交付脚本与适配代码，文档标注“未实机验证” |
 | **M5 交付物** | `application-postgresql.yml` / `application-dm.yml`、`deploy/sql/init-db-postgresql.sql`、README 三库启动说明、CI 加 PG service | 打包与文档齐；DM 走客户环境验收 |
 
 ### 17.4 转换规则（MySQL → PG / DM）
@@ -536,7 +536,7 @@ public interface DatabaseDialect {
 
 - 识别顺序：`lx.db.vendor` 配置 → `DatabaseMetaData.getDatabaseProductName()` → 不认识直接启动失败。
 - `MybatisPlusConfig` 的 `DbType` 从硬编码改为 `dialect.mybatisDbType()`。
-- `ModuleMigrationLocations` 增加方言维度：`classpath:db/migration/<module>/<vendor>` 优先，找不到回落到 `<module>`（MySQL 现有目录不动，等于天然兼容）。
+- `ModuleMigrationLocations` 增加方言维度：**平行目录** `classpath:db/migration-<vendor>/<module>`（非 MySQL 厂商必走此目录；MySQL 永远走 `db/migration/<module>`，现有目录不动，等于天然兼容）。
 - `ON DUPLICATE` 那处改成「先查 → 有则 update 累加 → 无则 insert，唯一键冲突时重试一次」，三库同一套代码。
 
 ### 17.6 验证矩阵与前提
@@ -634,5 +634,70 @@ MySQL 5.7 API 冒烟    profile=200、admin 登录成功、示例流程 6 条（
 
 **已知限制**
 
-- 只改到“代码能跑多库”，**还没有 PG/DM 的迁移脚本**，也没在 PG/DM 上跑过（M3/M4）。
+- 只改到“代码能跑多库”，PG 迁移与实测在 §17.11，达梦（M4）尚未产出脚本。
 - 达梦没有实例，M4 只能交付脚本并标注未实机验证。
+
+### 17.11 M3 PostgreSQL 落地记录（2026-12-01）
+
+**目录改为平行结构**
+
+原计划把 PG 脚本放 `db/migration/<module>/postgresql/`。实测发现 **Flyway 会递归扫描模块目录的子目录**，MySQL 启动时把 PG 的 `V1__` 也扫进来，直接报 “Found more than one migration with version 1”。改为 `db/migration-postgresql/<module>/`：
+
+- MySQL：`db/migration/<module>`（与改造前完全一致，checksum 不受影响）
+- PostgreSQL：`db/migration-postgresql/<module>`
+- 达梦：`db/migration-dm/<module>`
+
+`ModuleMigrationLocations` 对非 MySQL 厂商**只取平行目录**（存在即用），不会回落混扫。改目录后必须 `clean package`，否则 `target/classes` 里残留的旧目录会被打进 jar 重新触发冲突。
+
+**转换器**
+
+`tools/sql-convert/convert-to-postgres.mjs`：读 `db/migration/<module>/V*.sql`，输出到 `db/migration-postgresql/<module>/`，文件名与版本号不变。规则（含实测补上的）：
+
+| MySQL | PostgreSQL |
+|---|---|
+| `ENGINE=…` / `DEFAULT CHARSET` / `COLLATE` / 反引号 | 删除 |
+| `AUTO_INCREMENT`、`AFTER col`、`USING BTREE` | 删除 |
+| `datetime(3)` / `timestamp` 不带精度 | `timestamp(3)` |
+| `longtext` / `mediumtext` / `tinytext` / `blob` | `text` / `bytea` |
+| `json` | `jsonb` |
+| `tinyint(1)`、`tinyint` | `smallint` |
+| `bigint unsigned` / `int unsigned` | `bigint` / `integer` |
+| 列内 `COMMENT 'x'` | 表建完后统一 `COMMENT ON COLUMN t.c IS 'x'` |
+| 表尾 `COMMENT='x'` | `COMMENT ON TABLE t IS 'x'` |
+| `NOW(3)` / `CURRENT_TIMESTAMP(3)` | `now()` |
+| `IFNULL(a,b)` | `COALESCE(a,b)` |
+| `IF(cond,a,b)` | `CASE WHEN cond THEN a ELSE b END` |
+| `UUID_SHORT()` | `floor(random() * 1000000000000000)::bigint`（初值即可，语义只要求唯一） |
+| `INSERT IGNORE` | `INSERT … ON CONFLICT DO NOTHING` |
+| `INSERT … ON DUPLICATE KEY UPDATE` | `INSERT … ON CONFLICT (唯一键) DO UPDATE SET …` |
+| `UPDATE t JOIN x ON … SET …` | `UPDATE t SET … FROM x WHERE …` |
+| `DELETE t FROM t JOIN x …` | `DELETE FROM t USING x WHERE …` |
+| `DROP INDEX idx ON t` | `DROP INDEX idx` |
+| `ALTER TABLE … MODIFY COLUMN` | `ALTER TABLE … ALTER COLUMN … TYPE …` |
+| `CREATE TABLE` 内的 `KEY` / `UNIQUE KEY` | 拆成表后的 `CREATE INDEX` / 唯一约束 |
+| `LIMIT n` | 保留（PG 语法一致） |
+
+转换后自检：脚本内禁止残留 `AUTO_INCREMENT` / `ENGINE=` / `NOW(3)` / 反引号 / `IF(` / `IFNULL(` / `ON DUPLICATE` / `UUID_SHORT`，有残留直接报错退出。
+
+**实测（PG 16.4 Windows 便携版，端口 5433，测完已删除）**
+
+```text
+SQL 执行      55 个脚本按版本顺序在空库执行：files=55 OK=55 failed=0
+Flyway        迁移到 V55；99 张表（含 30 张 ACT_*）；185 菜单 / 38 参数 / 348 多语言键
+应用启动      vendor=postgresql，history=flyway_postgresql_history
+API 冒烟      profile=200、admin 登录、示例流程 6 条、示例表单 5 张
+端到端        23/23（发起 → 两级审批 → 时间线 → 会签/或签/条件 → CMS 提交审核 → 同意上线）
+MySQL 回归    clean package 后 392 项 / 67 类全绿；MySQL 5.7 启动 + 登录 + 流程/表单冒烟通过
+```
+
+**遇到的三类问题**
+
+1. **子目录混扫**（见上）：不是 Flyway 配置问题，是“模块目录 + 子目录”本身会被递归。
+2. **`target/classes` 残留**：脚本搬家后增量构建仍把旧目录打进 jar，必须 clean。
+3. **转换覆盖不到的函数**：`IF()`、`UUID_SHORT()`、`UPDATE … JOIN`、`DROP INDEX … ON` 都是跑 PG 才暴露的，静态审查发现不了；这也是坚持“必须真跑一遍”的原因。
+
+**已知限制**
+
+- 只在 PostgreSQL 16.4 验证，未测 12/13/14/15/17。
+- `json→jsonb` 后列内键顺序不保证，代码按 JSON 对象读取，不依赖顺序。
+- DM（M4）尚无脚本；金仓不在本期范围。

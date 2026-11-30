@@ -28,7 +28,7 @@ lingxiao-1.4.0/
 │  └─ lingxiao.conf             # Nginx 示例（后台 + 门户两个 server）
 ├─ sql/
 │  ├─ init-db.sql               # 建库 / 建账号 / 授权
-│  └─ lingxiao-1.4.0.sql        # 数据库快照（56 张业务表 + 初始数据，可选导入）
+│  └─ lingxiao-1.4.0.sql        # 数据库快照（99 张表 + 初始数据，可选导入）
 ├─ data/upload/                 # 本地文件存储（运行时写入）
 ├─ logs/                        # 日志
 └─ run/                         # pid 文件（后端 lingxiao.pid / 门户 portal.pid）
@@ -98,7 +98,7 @@ mysql -uroot -p < deploy/sql/init-db.sql
 2. 建应用账号 `lingxiao`；
 3. 授权 `SELECT/INSERT/UPDATE/DELETE/CREATE/ALTER/INDEX/DROP/REFERENCES`。
 
-**业务表不用手工导入**：应用启动时 Flyway 自动执行 `V1` 起的全部迁移（当前到 V42）。
+**业务表不用手工导入**：应用启动时 Flyway 自动执行 `V1` 起的全部迁移（当前到 V55）。
 应用账号必须有 `CREATE / ALTER / INDEX / DROP`，否则首次启动迁移会失败。
 迁移完成后也不必回收这些权限：后续版本仍会加新脚本。
 
@@ -114,12 +114,13 @@ mysql -uroot -p < deploy/sql/init-db.sql
 mysql -uroot -p < deploy/sql/lingxiao-1.4.0.sql
 ```
 
-- 文件约 290 KB，包含 57 张表（56 张业务表 + `flyway_schema_history`）和 V1~V42 迁移记录；
-- 因为带了迁移记录，导入后启动不会重复建表，也不会有待执行的迁移（当前代码正好到 V42）；
+- 文件约 380 KB，包含 99 张表（69 张平台 / 业务 / 工作流扩展表 + 30 张 Flowable `ACT_*` 引擎表）和 V1~V55 迁移记录；
+- 因为带了迁移记录，导入后启动不会重复建表，也不会有待执行的迁移（当前代码正好到 V55）；
 - 里面有 `DROP TABLE IF EXISTS`，重复导入会把库重置成快照状态；
 - 默认账号 `admin` / `admin123`，导入后请立刻改密码；
 - 登录日志、操作日志、文件记录是空的，首页统计为 0 属于正常；
-- 快照由「全新空库 + 启动 + mysqldump」生成，**不含任何站点 / 栏目 / 文章**；
+- 快照里已包含 6 个内置示例流程与 5 张示例表单（工作流模块默认关闭，开启即可用）；
+- 快照由「全新空库 + 启动 + mysqldump」生成，**不含任何站点 / 栏目 / 文章、会员与流程实例数据**；
   门户首页需要先在后台建站点（`siteKey=main`）并发布内容，否则 `sitemap.xml` / `rss.xml` 会返回 502。
 
 两种方式选一种即可；正式环境建议用方式一（Flyway），快照主要用于本地开发、

@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
 
 /**
  * 工作流模块装配。
@@ -41,6 +42,14 @@ public class WorkflowModuleConfig {
 
         // ACT_* 由引擎自建；业务表由 Flyway 的 db/migration/workflow 管，两边互不扫描
         cfg.setDatabaseSchemaUpdate(ProcessEngineConfiguration.DB_SCHEMA_UPDATE_TRUE);
+        // 必须限定 catalog：MySQL 元数据查询不带 catalog 时会看到同实例其它库的表，
+        // 别的库只要有一张 ACT_GE_PROPERTY，引擎就会误判“表已存在”，启动直接失败。
+        try (Connection connection = dataSource.getConnection()) {
+            cfg.setDatabaseCatalog(connection.getCatalog());
+            cfg.setDatabaseSchema(null);
+        } catch (Exception e) {
+            log.warn("读取数据库 catalog 失败，Flowable 将按默认方式判断表是否存在：{}", e.getMessage());
+        }
         // 第一刀没有异步任务（没有定时边界、没有异步服务任务）
         cfg.setAsyncExecutorActivate(false);
         // audit 足够回放审批过程，又比 full 少存大量变量快照

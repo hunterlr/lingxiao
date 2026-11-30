@@ -6939,3 +6939,41 @@ Flowable 6.8 的 `TaskQuery` 只有单值 `taskAssignee`，没有 `assigneeIn`�
 - 十套脚本回归全绿；`mvn -o test` 384 项 / 65 类；后台构建通过。
 
 **没做**：委托到期提醒、委托历史、跨部门代理限制、候选人任务委托。
+
+## 82. v1.4.0 收口：快照刷到 V55 与一个真实部署缺陷（2026-11-30）
+
+工作流四刀做完后，发布物还停在 V42：快照没有 i18n / 工作流，`deploy/README.md`
+里“当前到 V42”也对不上。这一轮只做收口，不加功能。
+
+**快照重做**
+
+用「全新空库 + 启动一次（workflow 开启）+ mysqldump」重刷：
+
+```text
+99 张表（69 平台/业务/工作流扩展 + 30 张 ACT_*）
+V1~V55 迁移记录、185 条菜单、38 项参数、348 个多语言键
+6 个内置示例流程 + 5 张示例表单
+不含任何站点 / 文章 / 会员 / 流程实例数据
+```
+
+导入空库后冒烟：`admin/admin123` 可登录、示例流程 6 条、示例表单 5 张、菜单与参数可读，
+5/5 通过。
+
+**踩到一个会打到生产的缺陷**
+
+第一次在快照库启动，引擎报 `Table 'lingxiao_snap55.act_ge_property' doesn't exist`。
+原因不是没建表，而是 Flowable 判断“表是否存在”时没限定 catalog：MySQL 元数据查询不带
+catalog 会把同实例**其它库**的表也算进来，开发库里正好有 `ACT_GE_PROPERTY`，
+于是引擎误判“表已存在”，跳过了建表，随后 SELECT 就炸了。
+
+修复：`WorkflowModuleConfig` 里用 DataSource 当前连接的 `getCatalog()` 显式设置
+`databaseCatalog`（并清空 `databaseSchema`）。这条对“同一 MySQL 实例上还有另一套凌霄库”
+的部署场景同样关键，不只是快照。
+
+**发布物**
+
+`deploy/package.ps1 -Version 1.4.0` 重新组装：新 jar、新快照、更新后的 `deploy/README.md`
+（V55 / 99 张表 / 示例流程说明）一起进了 `release/lingxiao-1.4.0/` 与 zip。
+`release/` 在 `.gitignore` 里，仓库只提交源码与快照。
+
+**没做**：部署包在真实 Linux 机器上的启停验证（本机只有 Windows），Nginx 配置未改。

@@ -456,3 +456,142 @@ test:kingbase:  { runner: kingbase-runner }  # 厂商环境 / 自建 runner
 - [ ] 备份恢复演练成功。
 - [ ] 驱动 License 明确。
 - [ ] 数据库文档（表、字段、索引、注释）自动生成。
+
+---
+
+## 17. 施工方案：把现有代码带到 MySQL / PostgreSQL / 达梦（2026-11-30 草拟，待确认）
+
+前十六节是设计目标；这一节是对**现在这套代码**（V1~V55、55 个迁移、纯注解 SQL）的落地取舍。
+先给结论：不重写 DDL 生成器，走「**转换现有迁移 + 方言收敛到少数几个点**」的路线。
+
+### 17.1 现状盘点（2026-11-30 实测）
+
+| 项 | 数量 | 说明 |
+|---|---|---|
+| Flyway 迁移文件 | 55 个 | V1~V55，分布在 system / file / job / generator / cms / member / i18n / workflow 八个目录 |
+| 含 `ENGINE=InnoDB` | 24 个 | MySQL 专属表选项 |
+| 含 `NOW(3)` | 40 个 | INSERT 初始数据用 |
+| 含 `LIMIT` 的业务 SQL | 4 处 | `CmsArticleMapper` 定时扫描、`CmsArticleVersionMapper` 取最新版本、`CmsPortalContentService`（`last("LIMIT 9")`）、`I18nPackService`（两处 `LIMIT 1`） |
+| 含 `ON DUPLICATE KEY UPDATE` | 1 处 | `I18nMissingLogMapper` 命中次数累加 |
+| 含 `find_in_set` / `group_concat` / `date_format` | 0 | 只有注释里提到“不用”，代码干净 |
+| Mapper XML | 0 | 全部注解 SQL，审查面小 |
+| MyBatis-Plus `DbType` | 硬编码 `MYSQL` | `MybatisPlusConfig`，注释里就写着“后续多库动态判断” |
+| Flyway history 表 | 默认 `flyway_schema_history` | 三库共用一个表名会串，需要按厂商分表 |
+
+结论：**代码侧方言点很少**（4 处 LIMIT + 1 处 upsert + 1 处 DbType），大头在 55 个迁移脚本。
+
+### 17.2 路线选择
+
+| 路线 | 做法 | 评价 |
+|---|---|---|
+| A. 统一 Schema 模型 + 生成器（§8.1） | 把 55 张表逆向成 YAML，再生成三套 DDL | 理论最干净，但要先逆向 55 个迁移，错了就是静默漂移；本期不做 |
+| B. 只给 PG/DM 基线 + 从 V56 起双写 | 新装用户导入基线，历史不重放 | 省事，但“版本历史”断在 V55，升级路径不可追溯 |
+| **C. 转换现有迁移为三套脚本（推荐）** | 写一个一次性转换脚本，把 55 个 MySQL 迁移按规则转成 PG / DM 语法，人工抽检后落盘 | 保留完整升级链；转换规则明确（见 17.4），一次性成本可控；以后新增迁移按“先 MySQL，再跑转换 + 抽检” |
+| D. 只支持 MySQL | — | 与文档承诺冲突 |
+
+**为什么选 C**：仓库已经维护了 55 个可执行迁移，这是资产；路线 B 等于把它扔掉。转换脚本可以复用给后续每个新迁移，且转换结果能直接拿 PG 实例跑起来验证。
+
+### 17.3 切片
+
+| 刀 | 内容 | 验收 |
+|---|---|---|
+| **M1 方言底座** | `DatabaseVendor` + 启动时从 JDBC URL / metadata 识别（可用 `lx.db.vendor` 覆盖）；MyBatis-Plus `DbType` 跟着变；Flyway 按厂商选 locations 与 history 表名 | MySQL 上行为完全不变；故意配错 vendor 时**启动失败**而不是猜 |
+| **M2 清理业务 SQL 方言点** | 4 处 `LIMIT` 改成 MyBatis-Plus 分页或方言方法；`ON DUPLICATE` 改“先查后写 + 唯一键重试”；`findInSet` 类工具方法进方言接口 | MySQL 现有 384 项测试与十套脚本全绿；`grep LIMIT/ON DUPLICATE` 在业务代码里归零 |
+| **M3 PostgreSQL** | 转换脚本 `tools/sql-convert` + 55 个 PG 迁移落 `db/migration/<module>/postgresql/`；本地起 PG 16 实跑 Flyway + 登录 + 工作流冒烟 | PG 全新库能迁移到 V55、登录成功、发起/审批一条流程 |
+| **M4 达梦 DM8** | 同一转换器加 DM 规则（`clob`、`number(1)`、`timestamp`、`COMMENT ON`）；脚本落 `db/migration/<module>/dm/` | **必须有 DM 实例**；没有则只交付脚本与适配代码，文档标注“未实机验证” |
+| **M5 交付物** | `application-postgresql.yml` / `application-dm.yml`、`deploy/sql/init-db-postgresql.sql`、README 三库启动说明、CI 加 PG service | 打包与文档齐；DM 走客户环境验收 |
+
+### 17.4 转换规则（MySQL → PG / DM）
+
+| MySQL | PostgreSQL | 达梦 DM8 |
+|---|---|---|
+| `bigint NOT NULL AUTO_INCREMENT` | 禁用自增，已是雪花 ID，直接去掉 | 同 PG |
+| `datetime(3)` | `timestamp(3)` | `timestamp(3)` |
+| `longtext` / `mediumtext` | `text` | `clob` |
+| `tinyint` / `smallint`（0/1 布尔） | `smallint` | `smallint` |
+| `json` | `jsonb` | `clob`（DM8 的 JSON 支持不稳定，按文本存，读取走应用层） |
+| 列内 `COMMENT 'x'` | 拆成 `COMMENT ON COLUMN t.c IS 'x'` | 同 PG |
+| `ENGINE=InnoDB DEFAULT CHARSET=utf8mb4` | 删除 | 删除 |
+| `ON UPDATE CURRENT_TIMESTAMP` | 本来就没有（应用填充），确认后删除 | 同 PG |
+| `NOW(3)` | `now()` | `now()` |
+| `INSERT ... SELECT ... WHERE NOT EXISTS` | 保留（标准 SQL） | 保留 |
+| `LIMIT n` | 保留 | DM8 需 `FETCH FIRST n ROWS ONLY`，由方言层处理 |
+| 索引 / 唯一键 DDL | 语法一致，保留 | 语法一致，保留（`USING BTREE` 删除） |
+
+**不转换的部分**：`flyway_schema_history` 由 Flyway 自己建；`ACT_*` 由 Flowable 按厂商脚本自建（它自带 mysql / postgresql / dm 三套 DDL，无需我们管）。
+
+### 17.5 代码改动点
+
+```java
+public enum DatabaseVendor { MYSQL, POSTGRESQL, DM, KINGBASE }
+
+public interface DatabaseDialect {
+    DatabaseVendor vendor();
+    DbType mybatisDbType();
+    String historyTable();          // flyway_mysql_history / flyway_postgresql_history / flyway_dm_history
+    String limitOne(String sql);    // MySQL/PG: LIMIT 1；DM: FETCH FIRST 1 ROWS ONLY
+    String upsert(String table, List<String> columns, List<String> conflictColumns);
+}
+```
+
+- 识别顺序：`lx.db.vendor` 配置 → `DatabaseMetaData.getDatabaseProductName()` → 不认识直接启动失败。
+- `MybatisPlusConfig` 的 `DbType` 从硬编码改为 `dialect.mybatisDbType()`。
+- `ModuleMigrationLocations` 增加方言维度：`classpath:db/migration/<module>/<vendor>` 优先，找不到回落到 `<module>`（MySQL 现有目录不动，等于天然兼容）。
+- `ON DUPLICATE` 那处改成「先查 → 有则 update 累加 → 无则 insert，唯一键冲突时重试一次」，三库同一套代码。
+
+### 17.6 验证矩阵与前提
+
+| 库 | 版本 | 怎么验 | 前提 |
+|---|---|---|---|
+| MySQL | 5.7（本机） | 现有 384 项测试 + 十套脚本，行为必须完全不变 | 无 |
+| MySQL | 8.0 | 同 5.7，另跑一次 Flyway + 冒烟 | 需要 8.0 实例（本机只有 5.7，需下载或 Docker） |
+| PostgreSQL | 16 | Flyway 全量迁移 + 登录 + 一条审批流程 + 门户只读接口 | 需要 PG 实例；可下载 Windows 便携版在本机 5433 起一套 |
+| 达梦 DM8 | 8.1.x | Flyway 迁移 + 登录 + 审批 | **需要 DM 实例与驱动**，本机没有；没有就只交付代码与脚本，标注未验证 |
+
+> 说明：Flowable 自带 DM 的建表脚本，但**我们没有 DM 实例，不能声称“支持”**；文档里只能写“适配代码与脚本已就绪，待环境验证”。
+
+### 17.7 风险
+
+| 风险 | 对策 |
+|---|---|
+| 转换脚本产出静默错误（默认值、注释、索引名） | 转换后逐表 diff 字段数 / 索引数；PG 实例真跑一遍才算过 |
+| 大小写敏感：PG 折叠未加引号的标识符 | 现有 DDL 全部小写下划线、无引号，天然安全；转换脚本禁止加引号 |
+| `LIMIT` / 分页在 DM 上不同 | 方言层出 `limit` 方法；分页统一走 MyBatis-Plus |
+| 布尔 / JSON 语义 | 布尔坚持 `smallint 0/1`；JSON 在 DM 退化为 `clob`，读写都走应用层 |
+| 达梦无实例，无法验收 | 明确标注 L2 未验证，不写进“已支持” |
+| 时间函数 `NOW(3)` 在 PG 是 `now()` | 转换规则固定；新迁移禁止 `NOW(3)`，用应用侧时间或 `now()` |
+| 55 个迁移后续新增要维护三份 | 转换脚本纳入仓库，CI 校验“MySQL 有、PG 缺”的版本差 |
+
+### 17.8 需要你确认的 5 件事
+
+1. **路线 C（转换现有迁移）**（推荐）／路线 B（基线 + 增量）／路线 A（Schema 生成器）。
+2. **本期范围**：MySQL 8 + PostgreSQL 16 + 达梦 DM8（推荐）／先只做 MySQL + PG，达梦下期。
+3. **是否允许我下载 PostgreSQL 便携版**（约 300MB）在本机 5433 起实例做实测（推荐允许）；不允许则 PG 只能静态审查，不算验收。
+4. **达梦实例**：有可用 DM8 连接（主机/端口/账号）／没有，本期只交付脚本并标注未验证（推荐后者先推进）。
+5. **MySQL 5.7 是否继续承诺**（推荐承诺：现有快照和客户环境还在 5.7）。
+
+确认后从 M1 + M2 开工（这两刀不依赖 PG/DM 实例），再做 M3。
+
+### 17.9 M1 + M2 开工提示词（确认后使用）
+
+```text
+在 E:\java\lingxiao 实现多库 M1（方言底座）+ M2（清理业务 SQL 方言点）。
+先读 docs/14-multi-database.md §17（施工方案）、§3 / §5（禁止特性）、AGENTS.md；
+基线在 1afd2cc 之后、工作区干净，mvn -o test 应为 384 项 / 65 类。
+
+范围：
+- 新增 DatabaseVendor / DatabaseDialect / DialectRegistry：
+  识别顺序 lx.db.vendor → DatabaseMetaData.getDatabaseProductName() → 不认识启动失败；
+- MybatisPlusConfig 的 DbType 改为 dialect.mybatisDbType()（MySQL 行为不变）；
+- Flyway：history 表按厂商命名；locations 支持 db/migration/<module>/<vendor>，找不到回落 <module>；
+- 清理 4 处 LIMIT：CmsArticleMapper 定时扫描、CmsArticleVersionMapper、CmsPortalContentService、
+  I18nPackService，改成 MyBatis-Plus 分页或 dialect.limitOne；
+- I18nMissingLogMapper 的 ON DUPLICATE KEY 改成先查后写 + 唯一键冲突重试一次；
+- 不改任何迁移脚本，不动业务语义。
+
+硬约束：MySQL 5.7 上现有测试与十套脚本必须全绿；不引新依赖；
+新增文案中英双份（若涉及后台可见文案）；迁移脚本本轮不动。
+
+交付：代码 + 单测（方言识别、history 表名、limitOne、upsert 分支，预计 +6~8）+
+十套脚本回归 + 文档，commit 不 push。
+```

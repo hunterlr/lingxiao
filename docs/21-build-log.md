@@ -7005,6 +7005,7 @@ catalog 会把同实例**其它库**的表也算进来，开发库里正好有 `
 
 - `mvn -o test` 392 项 / 67 类全绿（+5 厂商识别 +3 迁移目录）。
 - MySQL 5.7 启动日志：`vendor=mysql`、`history=flyway_schema_history`、locations 不变。
+- MySQL 5.7 API 冒烟：`profile=200`、admin 登录成功、示例流程 6 条。
 - 11 套回归脚本全部退出码 0。
 
 **没做**：PG / DM 迁移脚本与实机验证（M3/M4）。

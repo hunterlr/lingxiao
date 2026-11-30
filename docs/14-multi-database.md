@@ -622,6 +622,7 @@ public interface DatabaseDialect {
 ```text
 mvn -o test          392 项 / 67 类，0 失败（+5 厂商识别、+3 迁移目录）
 MySQL 5.7 启动       日志：vendor=mysql，history=flyway_schema_history，locations 与改造前一致
+MySQL 5.7 API 冒烟    profile=200、admin 登录成功、示例流程 6 条（登录 + 工作流列表都走通）
 回归                 11 套脚本（workflow / form / sign / cms-audit / candidate / return /
                      opinion / mobile / message / urge / delegate）全部 exit 0
 ```

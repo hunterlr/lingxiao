@@ -1,6 +1,7 @@
 package com.lingxiao.modules.i18n.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -321,24 +322,28 @@ public class I18nPackService {
     }
 
     private I18nPack currentPack(String languageCode, String namespace) {
-        return packMapper.selectOne(new LambdaQueryWrapper<I18nPack>()
+        return firstPack(new LambdaQueryWrapper<I18nPack>()
                 .eq(I18nPack::getTenantId, 0L)
                 .eq(I18nPack::getLanguageCode, languageCode)
                 .eq(StringUtils.hasText(namespace), I18nPack::getNamespace, namespace)
                 .eq(I18nPack::getStatus, STATUS_CURRENT)
-                .orderByDesc(I18nPack::getVersion)
-                .last("LIMIT 1"));
+                .orderByDesc(I18nPack::getVersion));
+    }
+
+    /** 取按版本倒序的第一条；不用 LIMIT，交给 MyBatis-Plus 分页方言 */
+    private I18nPack firstPack(LambdaQueryWrapper<I18nPack> wrapper) {
+        List<I18nPack> rows = packMapper.selectPage(new Page<>(1, 1), wrapper).getRecords();
+        return rows.isEmpty() ? null : rows.get(0);
     }
 
     // ==================== 内部 ====================
 
     private int nextVersion(String languageCode, String namespace) {
-        I18nPack last = packMapper.selectOne(new LambdaQueryWrapper<I18nPack>()
+        I18nPack last = firstPack(new LambdaQueryWrapper<I18nPack>()
                 .eq(I18nPack::getTenantId, 0L)
                 .eq(I18nPack::getLanguageCode, languageCode)
                 .eq(I18nPack::getNamespace, namespace)
-                .orderByDesc(I18nPack::getVersion)
-                .last("LIMIT 1"));
+                .orderByDesc(I18nPack::getVersion));
         return last == null || last.getVersion() == null ? 1 : last.getVersion() + 1;
     }
 

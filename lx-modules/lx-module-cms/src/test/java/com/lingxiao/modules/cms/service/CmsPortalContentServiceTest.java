@@ -246,6 +246,11 @@ class CmsPortalContentServiceTest {
         article.setStatus(CmsArticleService.STATUS_PUBLISHED);
         when(articleMapper.selectList(any()))
                 .thenReturn(Collections.singletonList(article));
+        when(articleMapper.selectPage(any(), any())).thenAnswer(invocation -> {
+            com.baomidou.mybatisplus.extension.plugins.pagination.Page<CmsArticle> page = invocation.getArgument(0);
+            page.setRecords(Collections.singletonList(article));
+            return page;
+        });
         when(articleTagMapper.selectTagIds(5L)).thenReturn(Collections.emptyList());
 
         PortalPreviewVO vo = service.preview("abc");

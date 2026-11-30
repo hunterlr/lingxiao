@@ -1,6 +1,7 @@
 package com.lingxiao.modules.cms.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lingxiao.common.core.constant.CommonConstants;
 import com.lingxiao.common.core.enums.ErrorCode;
 import com.lingxiao.common.core.exception.ServiceException;
@@ -285,13 +286,14 @@ public class CmsPortalContentService {
      * 不累加阅读量；草稿文章要预览请走文章预览票据。
      */
     private List<PortalArticleSummaryVO> latestPublished(CmsCategory category) {
-        List<CmsArticle> articles = articleMapper.selectList(new LambdaQueryWrapper<CmsArticle>()
-                .eq(CmsArticle::getCategoryId, category.getCategoryId())
-                .eq(CmsArticle::getStatus, CmsArticleService.STATUS_PUBLISHED)
-                .orderByDesc(CmsArticle::getSort)
-                .orderByDesc(CmsArticle::getPublishTime)
-                .orderByDesc(CmsArticle::getArticleId)
-                .last("LIMIT 9"));
+        List<CmsArticle> articles = articleMapper.selectPage(new Page<>(1, 9),
+                new LambdaQueryWrapper<CmsArticle>()
+                        .eq(CmsArticle::getCategoryId, category.getCategoryId())
+                        .eq(CmsArticle::getStatus, CmsArticleService.STATUS_PUBLISHED)
+                        .orderByDesc(CmsArticle::getSort)
+                        .orderByDesc(CmsArticle::getPublishTime)
+                        .orderByDesc(CmsArticle::getArticleId))
+                .getRecords();
         List<PortalArticleSummaryVO> result = new ArrayList<>(articles.size());
         for (CmsArticle article : articles) {
             PortalArticleSummaryVO summary = new PortalArticleSummaryVO();

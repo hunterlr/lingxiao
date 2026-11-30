@@ -68,13 +68,13 @@ mvn -B -ntp -DskipTests package
 
 ---
 
-## 3. 当前测试清单（384 项 / 65 个类，2026-11-28 实测）
+## 3. 当前测试清单（392 项 / 67 个类，2026-11-30 实测）
 
 > 工作流 B2（会签 / 或签 / 条件分支）与 C2（退回上一节点）是引擎行为，没有新增单测，
 > 分别由 `.local/wf-sign-check.mjs` 28 条、`.local/wf-return-check.mjs` 18 条集成断言覆盖（不入 git）。
 > 移动端 H5 没有单测：以 `vite build` + `.local/wf-mobile-flow-check.mjs`（11 条，按页面调用顺序）为准。
 
-> 按模块汇总：`lx-common-core` 25 / 6 类，`lx-common-web` 21 / 3 类，`lx-framework` 10 / 2 类，
+> 按模块汇总：`lx-common-core` 30 / 7 类，`lx-common-web` 21 / 3 类，`lx-framework` 13 / 3 类，
 > `lx-module-system` 25 / 6 类，`lx-module-file` 4 / 1 类，`lx-module-job` 7 / 1 类，
 > `lx-module-generator` 18 / 3 类，`lx-module-cms` 97 / 14 类，`lx-module-member` 120 / 16 类，
 > `lx-module-i18n` 13 / 4 类，`lx-module-workflow` 36 / 7 类，`lx-boot` 8 / 2 类。
@@ -112,6 +112,7 @@ mvn -B -ntp -DskipTests package
 | `lx-module-workflow` | `WfFormValidatorTest` | 6 | 必填 / 数字范围 / 选项归属 / 类型归一 / 保留键 / 重复 key |
 | `lx-module-workflow` | `WfFormServiceTest` | 4 | 发布版本 +1 与快照、已发布不可改标识、被流程引用拒绝删除、缺快照报错 |
 | `lx-framework` | `ModuleRegistryTest` | 6 | 基座模块永远启用、显式关闭 / 未配置按关闭、空 `module_code` 兼容、列表排序、列表与 `isEnabled` 一致 |
+| `lx-framework` | `ModuleMigrationLocationsVendorTest` | 3 | 厂商子目录优先、缺失回落、MySQL 永不用子目录 |
 | `lx-framework` | `ModuleMigrationLocationsTest` | 4 | system / file 固定参与、启用模块排序、目录不存在时跳过 |
 | `lx-module-system` | `StpInterfaceImplTest` | 5 | 非 platform 域为空、超管全权限、关闭模块权限过滤、无注册表全放行、空权限码 |
 | `lx-module-cms` | `CmsCategoryServiceTest` | 4 | 闭包深度（自身 0 / 父 1 / 祖父 2）、跨站点父级拒绝、有子栏目 / 文章（含回收站）时拒绝删除 |

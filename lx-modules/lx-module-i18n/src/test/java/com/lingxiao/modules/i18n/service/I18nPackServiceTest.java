@@ -96,7 +96,7 @@ class I18nPackServiceTest {
         when(languageService.mustGetByCode("en-US")).thenReturn(language());
         when(keyMapper.selectList(any())).thenReturn(Collections.singletonList(key));
         when(valueMapper.selectList(any())).thenReturn(Collections.singletonList(value));
-        when(packMapper.selectOne(any())).thenReturn(null);
+        when(packMapper.selectPage(any(), any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         PackPublishRequest request = new PackPublishRequest();
         request.setLanguageCode("en-US");

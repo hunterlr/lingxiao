@@ -1,8 +1,10 @@
 package com.lingxiao.framework.config;
 
+import com.lingxiao.common.core.db.DatabaseVendor;
 import com.lingxiao.framework.module.LxModuleProperties;
 import com.lingxiao.framework.module.ModuleMigrationLocations;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.flyway.FlywayConfigurationCustomizer;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -22,24 +24,34 @@ import java.util.List;
 @EnableConfigurationProperties(LxModuleProperties.class)
 public class LxFrameworkAutoConfiguration {
 
+    /** 与 Flyway 迁移目录同一套约定：{@code db/migration/...} */
+    private static final String MIGRATION_ROOT = "db/migration/";
+
     /**
-     * 按模块开关裁剪 Flyway 迁移目录。
+     * 按模块开关与数据库厂商裁剪 Flyway 迁移目录。
      *
      * <p>关闭的模块不扫描它的 {@code db/migration/<code>}，避免“模块关了还在建表”。
-     * 已执行过的迁移记录保留在 {@code flyway_schema_history}，重新开启后不会重复执行。</p>
+     * 厂商子目录存在时优先用它；MySQL 仍走模块目录本身，已有库的 checksum 不受影响。
+     * history 表也按厂商分开，避免同一库切厂商时历史串台。</p>
      */
     @Bean
-    public FlywayConfigurationCustomizer lxFlywayLocationsCustomizer(LxModuleProperties properties) {
+    public FlywayConfigurationCustomizer lxFlywayLocationsCustomizer(LxModuleProperties properties,
+                                                                     ObjectProvider<DatabaseVendor> vendorProvider) {
+        DatabaseVendor vendor = vendorProvider.getIfAvailable(() -> DatabaseVendor.MYSQL);
         return configuration -> {
-            List<String> locations = ModuleMigrationLocations.build(properties, this::migrationDirectoryExists);
+            List<String> locations = ModuleMigrationLocations.build(properties, vendor.getCode(),
+                    this::migrationPathExists);
             if (!locations.isEmpty()) {
                 configuration.locations(locations.toArray(new String[0]));
             }
-            log.info("Flyway 迁移目录（按模块开关裁剪）: {}", locations);
+            configuration.table(vendor.getHistoryTable());
+            log.info("Flyway 迁移目录（模块开关 + 厂商 {}）: {}，history 表：{}",
+                    vendor.getCode(), locations, vendor.getHistoryTable());
         };
     }
 
-    private boolean migrationDirectoryExists(String moduleCode) {
-        return new ClassPathResource("db/migration/" + moduleCode).exists();
+    private boolean migrationPathExists(String relativePath) {
+        return new ClassPathResource(relativePath.startsWith(MIGRATION_ROOT)
+                ? relativePath : MIGRATION_ROOT + relativePath).exists();
     }
 }

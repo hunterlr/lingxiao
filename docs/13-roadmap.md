@@ -1815,3 +1815,19 @@ B1 与第一刀各 23/23 回归；`mvn -o test` 357 项 / 60 类；`vite build` 
 
 **待确认**（`docs/14` §17.8）：路线 C、本期范围、是否允许下载 PG 便携版、达梦是否有实例、
 是否继续承诺 MySQL 5.7。确认后先做 M1 + M2（不依赖外部实例）。
+
+### 12.55 多库 M1 + M2：方言底座与业务 SQL 收敛（✅ 已完成，2026-11-30）
+
+按 `docs/14` §17.3 实现 M1、M2（M3 PostgreSQL / M4 达梦 未开始），落地记录见 §17.10。
+
+**交付**
+
+| 刀 | 内容 |
+|---|---|
+| M1 | `DatabaseVendor` + `DatabaseVendors`（配置优先、元数据兜底、认不出启动失败）；`DbType` 动态；Flyway 支持 `<module>/<vendor>` 目录与按厂商 history 表；MySQL 完全沿用原目录与表名 |
+| M2 | 4 处 `LIMIT` 改为分页/取列表首条；`ON DUPLICATE KEY` 改为先查后写 + 冲突重试；业务代码里方言关键字归零 |
+
+**验收**：`mvn -o test` 392 项 / 67 类；MySQL 5.7 启动日志 `vendor=mysql`、`history=flyway_schema_history`、
+locations 与改造前一致；11 套回归脚本全部退出码 0。
+
+**下一步**：M3 PostgreSQL（下载便携版实测，测完删除），M4 达梦（无实例，只交付脚本并标注未验证）。

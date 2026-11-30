@@ -78,12 +78,49 @@ public class I18nMissingTracker {
                 row.setFirstSeen(item.firstSeen);
                 row.setLastSeen(item.lastSeen);
                 row.setSampleLocale(item.sampleLocale);
-                missingLogMapper.upsert(row);
+                upsert(row);
                 pending.remove(entry.getKey(), item);
             } catch (Exception e) {
                 // 数据库短暂不可用时保留计数，下一轮再试，不影响接口
                 log.warn("缺失翻译落库失败，下轮重试: key={}, error={}", item.keyCode, e.getMessage());
             }
+        }
+    }
+
+    /** 先查后写；并发下唯一键冲突时再查一次改成更新 */
+    private void upsert(I18nMissingLog row) {
+        I18nMissingLog existing = findExisting(row);
+        if (existing != null) {
+            mergeInto(existing, row);
+            missingLogMapper.updateById(existing);
+            return;
+        }
+        try {
+            missingLogMapper.insert(row);
+        } catch (org.springframework.dao.DuplicateKeyException race) {
+            I18nMissingLog current = findExisting(row);
+            if (current == null) {
+                throw race;
+            }
+            mergeInto(current, row);
+            missingLogMapper.updateById(current);
+        }
+    }
+
+    private I18nMissingLog findExisting(I18nMissingLog row) {
+        return missingLogMapper.selectOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<I18nMissingLog>()
+                .eq(I18nMissingLog::getTenantId, row.getTenantId())
+                .eq(I18nMissingLog::getLanguageCode, row.getLanguageCode())
+                .eq(I18nMissingLog::getNamespace, row.getNamespace())
+                .eq(I18nMissingLog::getKeyCode, row.getKeyCode()));
+    }
+
+    private void mergeInto(I18nMissingLog target, I18nMissingLog delta) {
+        target.setHitCount((target.getHitCount() == null ? 0L : target.getHitCount())
+                + (delta.getHitCount() == null ? 0L : delta.getHitCount()));
+        target.setLastSeen(delta.getLastSeen());
+        if (target.getSampleLocale() == null) {
+            target.setSampleLocale(delta.getSampleLocale());
         }
     }
 

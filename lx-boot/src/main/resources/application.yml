@@ -120,6 +120,10 @@ knife4j:
     footer-custom-content: ${lx.app.name} · 接口文档
 
 lx:
+  # 数据库厂商：留空则按 JDBC 元数据自动识别（mysql / postgresql / dm / kingbase）
+  # 识别不了会直接启动失败，不猜；MySQL 部署不需要配这一项。
+  db:
+    vendor:
   # 品牌与版本：全站唯一真源。
   # 前端启动时读取 /api/admin/app/profile（无需登录），改这里即可改
   # 侧边栏、登录页、浏览器标题；不需要重新构建前端。

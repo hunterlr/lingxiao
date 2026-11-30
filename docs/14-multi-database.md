@@ -595,3 +595,43 @@ public interface DatabaseDialect {
 交付：代码 + 单测（方言识别、history 表名、limitOne、upsert 分支，预计 +6~8）+
 十套脚本回归 + 文档，commit 不 push。
 ```
+
+### 17.10 M1 + M2 落地记录（2026-11-30，已完成）
+
+**M1 方言底座**
+
+| 项 | 实现 |
+|---|---|
+| 厂商识别 | `DatabaseVendor`（mysql/postgresql/dm/kingbase）+ `DatabaseVendors.resolve(config, productName)`；配置 `lx.db.vendor` 优先，认不出**启动失败** |
+| MyBatis-Plus | `databaseVendor` Bean 读连接元数据；`PaginationInnerInterceptor` 的 `DbType` 跟着变（MYSQL/POSTGRE_SQL/DM/KINGBASE_ES） |
+| Flyway | `ModuleMigrationLocations` 支持 `db/migration/<module>/<vendor>`，存在则优先；**MySQL 永远走模块目录**，已有库 checksum 不受影响 |
+| history 表 | MySQL 沿用 `flyway_schema_history`；PG/DM/金仓各用 `flyway_postgresql_history` / `flyway_dm_history` / `flyway_kingbase_history` |
+
+**M2 清理业务 SQL 方言点**
+
+| 原写法 | 改法 |
+|---|---|
+| `CmsArticleMapper` 定时扫描 `LIMIT #{limit}` | Mapper 接收 `Page`，由 MyBatis-Plus 分页方言处理 |
+| `CmsArticleVersionMapper` 取最新哈希 `LIMIT 1` | 改为返回按版本倒序的哈希列表，Service 取第一条（版本数受 `version-keep` 限制） |
+| `CmsPortalContentService` `.last("LIMIT 9")` | `selectPage(new Page<>(1, 9), wrapper)` |
+| `I18nPackService` 两处 `.last("LIMIT 1")` | 抽 `firstPack()`，`selectPage(1,1)` |
+| `I18nMissingLogMapper` 的 `ON DUPLICATE KEY UPDATE` | 改“先查后写 + 唯一键冲突再查一次更新”，三库通用 |
+
+**实测**
+
+```text
+mvn -o test          392 项 / 67 类，0 失败（+5 厂商识别、+3 迁移目录）
+MySQL 5.7 启动       日志：vendor=mysql，history=flyway_schema_history，locations 与改造前一致
+回归                 11 套脚本（workflow / form / sign / cms-audit / candidate / return /
+                     opinion / mobile / message / urge / delegate）全部 exit 0
+```
+
+**踩到的测试适配**
+
+改成分页后，三处单测的 mock 需要跟着变：`CmsPortalContentServiceTest` 补 `selectPage` 桩；
+`I18nPackServiceTest` 的 `selectOne` 桩变成 `selectPage`（严格桩会报 unnecessary stubbing）。
+
+**已知限制**
+
+- 只改到“代码能跑多库”，**还没有 PG/DM 的迁移脚本**，也没在 PG/DM 上跑过（M3/M4）。
+- 达梦没有实例，M4 只能交付脚本并标注未实机验证。

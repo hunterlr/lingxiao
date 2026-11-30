@@ -6977,3 +6977,34 @@ catalog 会把同实例**其它库**的表也算进来，开发库里正好有 `
 `release/` 在 `.gitignore` 里，仓库只提交源码与快照。
 
 **没做**：部署包在真实 Linux 机器上的启停验证（本机只有 Windows），Nginx 配置未改。
+
+## 83. 多库 M1 + M2：方言底座与业务 SQL 收敛（2026-11-30）
+
+方案见 `docs/14` §17，落地记录见 §17.10，完成记录见 `docs/13` §12.55。
+
+**M1 方言底座**
+
+- `lx-common-core` 新增 `DatabaseVendor` / `DatabaseVendors`：`lx.db.vendor` 优先，
+  否则读 `DatabaseMetaData.getDatabaseProductName()`；都不认识直接 `IllegalStateException`，不猜。
+- `MybatisPlusConfig` 的 `DbType` 由 `DatabaseVendor` 决定；新增 `databaseVendor` Bean。
+- Flyway：`ModuleMigrationLocations` 支持 `db/migration/<module>/<vendor>` 优先；
+  **MySQL 永远走模块目录**（历史迁移都在那，换目录会导致 checksum 对不上）；
+  history 表按厂商分开，MySQL 沿用旧名。
+
+**M2 清理方言点**
+
+- 4 处 `LIMIT`：CMS 定时扫描改 `Page` 参数、版本哈希改列表取首、门户最新 9 条与语言包取最新改分页。
+- `ON DUPLICATE KEY UPDATE`：改“先查后写 + 唯一键冲突再查一次”，PostgreSQL / 达梦同一套代码。
+
+**测试适配**
+
+改成 `selectPage` 后，`CmsPortalContentServiceTest` 需要补桩；`I18nPackServiceTest` 的严格桩
+从 `selectOne` 换成 `selectPage`，否则报 unnecessary stubbing。
+
+**验证**
+
+- `mvn -o test` 392 项 / 67 类全绿（+5 厂商识别 +3 迁移目录）。
+- MySQL 5.7 启动日志：`vendor=mysql`、`history=flyway_schema_history`、locations 不变。
+- 11 套回归脚本全部退出码 0。
+
+**没做**：PG / DM 迁移脚本与实机验证（M3/M4）。

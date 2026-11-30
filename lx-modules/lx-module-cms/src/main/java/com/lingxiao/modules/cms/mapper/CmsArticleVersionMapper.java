@@ -9,6 +9,8 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+import java.util.List;
+
 /**
  * 文章内容版本 Mapper。
  *
@@ -30,10 +32,10 @@ public interface CmsArticleVersionMapper extends BaseMapper<CmsArticleVersion> {
     @Select("SELECT COALESCE(MAX(version_no), 0) FROM cms_article_version WHERE article_id = #{articleId}")
     int selectMaxVersionNo(@Param("articleId") Long articleId);
 
-    /** 最新一条快照的哈希；没有版本时返回 null。 */
+    /** 全部快照哈希，按版本倒序；调用方取第一条即可（版本数受 version-keep 限制）。 */
     @Select("SELECT content_hash FROM cms_article_version WHERE article_id = #{articleId} "
-            + "ORDER BY version_no DESC LIMIT 1")
-    String selectLatestHash(@Param("articleId") Long articleId);
+            + "ORDER BY version_no DESC")
+    List<String> selectHashes(@Param("articleId") Long articleId);
 
     /** 清理最旧版本：删除版本号不大于阈值的记录。 */
     @Delete("DELETE FROM cms_article_version WHERE article_id = #{articleId} "

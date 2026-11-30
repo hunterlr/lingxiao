@@ -81,13 +81,11 @@ public interface CmsArticleMapper extends BaseMapper<CmsArticle> {
      * <p>只查主键，不查正文；{@code LIMIT} 由参数控制，单轮扫描有上限。
      * 排序按计划时间，积压时先发最早该发的。</p>
      */
-    @Select("<script>SELECT article_id FROM cms_article "
+    @Select("SELECT article_id FROM cms_article "
             + "WHERE del_flag = '0' AND status = '3' "
             + "AND schedule_time IS NOT NULL AND schedule_time &lt;= #{now} "
-            + "ORDER BY schedule_time ASC LIMIT #{limit}"
-            + "</script>")
-    List<Long> selectDueScheduledIds(@Param("now") LocalDateTime now,
-                                     @Param("limit") int limit);
+            + "ORDER BY schedule_time ASC")
+    List<Long> selectDueScheduledIds(Page<Long> page, @Param("now") LocalDateTime now);
 
     // ==================== 回收站 ====================
 

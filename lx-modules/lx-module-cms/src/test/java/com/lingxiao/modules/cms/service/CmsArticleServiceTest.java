@@ -199,7 +199,7 @@ class CmsArticleServiceTest {
         restored.setStatus(CmsArticleService.STATUS_DRAFT);
         when(articleMapper.selectById(5L)).thenReturn(restored);
         when(articleTagMapper.selectTagIds(5L)).thenReturn(Collections.emptyList());
-        when(versionMapper.selectLatestHash(5L)).thenReturn(null);
+        when(versionMapper.selectHashes(5L)).thenReturn(java.util.Collections.emptyList());
         when(versionMapper.selectMaxVersionNo(5L)).thenReturn(0);
         when(versionMapper.insert(any())).thenReturn(1);
 
@@ -375,7 +375,7 @@ class CmsArticleServiceTest {
     @Test
     @DisplayName("到点扫描：只统计真正抢占成功的文章，成功才写发布快照")
     void publishDueScheduledCountsClaimedRows() {
-        when(articleMapper.selectDueScheduledIds(any(), eq(200)))
+        when(articleMapper.selectDueScheduledIds(any(), any()))
                 .thenReturn(Arrays.asList(5L, 6L));
         when(articleMapper.publishScheduledById(eq(5L), any())).thenReturn(1);
         when(articleMapper.publishScheduledById(eq(6L), any())).thenReturn(0);
@@ -387,7 +387,7 @@ class CmsArticleServiceTest {
         published.setStatus(CmsArticleService.STATUS_PUBLISHED);
         when(articleMapper.selectById(5L)).thenReturn(published);
         when(articleTagMapper.selectTagIds(5L)).thenReturn(Collections.emptyList());
-        when(versionMapper.selectLatestHash(5L)).thenReturn(null);
+        when(versionMapper.selectHashes(5L)).thenReturn(java.util.Collections.emptyList());
         when(versionMapper.selectMaxVersionNo(5L)).thenReturn(0);
         when(versionMapper.insert(any())).thenReturn(1);
 
@@ -406,7 +406,7 @@ class CmsArticleServiceTest {
     @Test
     @DisplayName("到点扫描：没有候选时不发 UPDATE")
     void publishDueScheduledWithoutCandidates() {
-        when(articleMapper.selectDueScheduledIds(any(), anyInt()))
+        when(articleMapper.selectDueScheduledIds(any(), any()))
                 .thenReturn(Collections.emptyList());
 
         assertThat(service.publishDueScheduled(200)).isZero();
@@ -562,7 +562,7 @@ class CmsArticleServiceTest {
         when(articleMapper.updateById(any())).thenReturn(1);
         when(tagMapper.selectBatchIds(any())).thenReturn(Arrays.asList(tag(7L, 1L), tag(8L, 1L)));
         when(articleTagMapper.selectTagIds(5L)).thenReturn(Arrays.asList(8L, 7L));
-        when(versionMapper.selectLatestHash(5L)).thenReturn(null);
+        when(versionMapper.selectHashes(5L)).thenReturn(java.util.Collections.emptyList());
         when(versionMapper.selectMaxVersionNo(5L)).thenReturn(3);
         when(versionMapper.insert(any())).thenReturn(1);
 
@@ -600,7 +600,7 @@ class CmsArticleServiceTest {
         when(articleMapper.updateById(any())).thenReturn(1);
         when(tagMapper.selectBatchIds(any())).thenReturn(Collections.singletonList(tag(7L, 1L)));
         when(articleTagMapper.selectTagIds(5L)).thenReturn(Collections.singletonList(7L));
-        when(versionMapper.selectLatestHash(5L)).thenReturn(null);
+        when(versionMapper.selectHashes(5L)).thenReturn(java.util.Collections.emptyList());
         when(versionMapper.selectMaxVersionNo(5L)).thenReturn(0);
         when(versionMapper.insert(any())).thenReturn(1);
 

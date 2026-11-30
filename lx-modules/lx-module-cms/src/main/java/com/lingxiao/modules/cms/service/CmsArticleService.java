@@ -356,7 +356,8 @@ public class CmsArticleService {
      */
     public int publishDueScheduled(int limit) {
         LocalDateTime now = LocalDateTime.now();
-        List<Long> dueIds = articleMapper.selectDueScheduledIds(now, Math.max(limit, 1));
+        List<Long> dueIds = articleMapper.selectDueScheduledIds(
+                new Page<>(1, Math.max(limit, 1)), now);
         if (dueIds == null || dueIds.isEmpty()) {
             return 0;
         }
@@ -625,13 +626,19 @@ public class CmsArticleService {
      * 内容完全没变的普通编辑会被相邻哈希去重掉。版本号按文章自增，
      * 超出 {@code lx.cms.version-keep} 后删最旧的。</p>
      */
+    /** 最新快照哈希：没有版本返回 null。不用 LIMIT，版本数受 version-keep 限制。 */
+    private String latestHash(Long articleId) {
+        List<String> hashes = versionMapper.selectHashes(articleId);
+        return hashes == null || hashes.isEmpty() ? null : hashes.get(0);
+    }
+
     private void snapshot(CmsArticle article, String changeType) {
         Long articleId = article.getArticleId();
         List<Long> tagIds = parseTagIdList(articleTagMapper.selectTagIds(articleId));
         List<Long> sortedTags = new ArrayList<>(new TreeSet<>(tagIds));
         String tagText = joinTagIds(sortedTags);
         String hash = hashSnapshot(article, tagText);
-        if (hash.equals(versionMapper.selectLatestHash(articleId))) {
+        if (hash.equals(latestHash(articleId))) {
             return;
         }
 

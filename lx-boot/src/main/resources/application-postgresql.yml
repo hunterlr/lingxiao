@@ -1,7 +1,7 @@
 # PostgreSQL 16 部署配置（用法：--spring.profiles.active=postgresql）
 #
 # 说明
-#   - lx.db.vendor=postgresql 让 Flyway 去 db/migration/<module>/postgresql 找脚本，
+#   - lx.db.vendor=postgresql 让 Flyway 去 db/migration-postgresql/<module> 找脚本，
 #     history 表用 flyway_postgresql_history，分页方言切到 POSTGRE_SQL。
 #   - stringtype=unspecified 必须保留：MyBatis 默认把字符串当 varchar 传，
 #     写 jsonb 列时会报 "column is of type jsonb but expression is of type character varying"。
@@ -14,7 +14,7 @@ spring:
     driver-class-name: org.postgresql.Driver
     url: jdbc:postgresql://${DB_HOST:127.0.0.1}:${DB_PORT:5432}/${DB_NAME:lingxiao}?stringtype=unspecified&ApplicationName=lingxiao
     username: ${DB_USER:postgres}
-    password: ${DB_PASSWORD:postgres}
+    password: ${DB_PASSWORD:}
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2

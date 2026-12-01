@@ -45,6 +45,15 @@ class ModuleMigrationLocationsVendorTest {
     }
 
     @Test
+    @DisplayName("达梦使用 db/migration-dm/<module>")
+    void dmDirectoryIsParallelTree() {
+        List<String> locations = ModuleMigrationLocations.build(properties(), "dm", path -> true);
+
+        assertThat(locations).contains("classpath:db/migration-dm/cms");
+        assertThat(locations).doesNotContain("classpath:db/migration/cms");
+    }
+
+    @Test
     @DisplayName("MySQL 只扫 db/migration/<module>")
     void mysqlNeverUsesVendorDirectory() {
         List<String> locations = ModuleMigrationLocations.build(properties(), "mysql", path -> true);

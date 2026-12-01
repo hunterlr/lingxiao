@@ -112,6 +112,11 @@
             <version>42.7.3</version>
             <scope>runtime</scope>
         </dependency>
+        <dependency>
+            <groupId>com.dameng</groupId>
+            <artifactId>DmJdbcDriver18</artifactId>
+            <scope>runtime</scope>
+        </dependency>
 
         <!--
           接口文档：Knife4j 4.4.0 + SpringDoc 1.7.0。

@@ -1,0 +1,28 @@
+# 达梦 DM8 部署配置（用法：--spring.profiles.active=dm）
+#
+# 说明
+#   - lx.db.vendor=dm：分页方言切到 DM，厂商识别也认 “DM DBMS”。
+#   - Flyway 7.15 Community 不支持达梦，这里关闭自动迁移。建表与初始数据用
+#     deploy/sql/lingxiao-1.4.0-dm.sql（disql 执行），或自行用 Flyway Teams 接管
+#     db/migration-dm/**；不要两者混用。
+#   - 库要按“字符计长”创建（LENGTH_IN_CHAR=1），否则中文可能超出 varchar 长度。
+#   - 脚本按全新库一次性安装设计；重复执行会主键冲突。
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  datasource:
+    driver-class-name: dm.jdbc.driver.DmDriver
+    url: jdbc:dm://${DB_HOST:127.0.0.1}:${DB_PORT:5236}?schema=${DB_SCHEMA:LINGXIAO}
+    username: ${DB_USER:SYSDBA}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+  flyway:
+    enabled: false
+
+lx:
+  db:
+    vendor: dm

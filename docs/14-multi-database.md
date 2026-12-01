@@ -498,7 +498,7 @@ test:kingbase:  { runner: kingbase-runner }  # 厂商环境 / 自建 runner
 | **M1 方言底座** | `DatabaseVendor` + 启动时从 JDBC URL / metadata 识别（可用 `lx.db.vendor` 覆盖）；MyBatis-Plus `DbType` 跟着变；Flyway 按厂商选 locations 与 history 表名 | MySQL 上行为完全不变；故意配错 vendor 时**启动失败**而不是猜 |
 | **M2 清理业务 SQL 方言点** | 4 处 `LIMIT` 改成 MyBatis-Plus 分页或方言方法；`ON DUPLICATE` 改“先查后写 + 唯一键重试”；`findInSet` 类工具方法进方言接口 | MySQL 现有 384 项测试与十套脚本全绿；`grep LIMIT/ON DUPLICATE` 在业务代码里归零 |
 | **M3 PostgreSQL** | 转换脚本 `tools/sql-convert` + 55 个 PG 迁移落 `db/migration-postgresql/<module>/`（**不是** `<module>/postgresql/`，原因见 17.11）；本地起 PG 16 实跑 Flyway + 登录 + 工作流冒烟 | PG 全新库能迁移到 V55、登录成功、发起/审批一条流程 |
-| **M4 达梦 DM8** | 同一转换器加 DM 规则（`clob`、`number(1)`、`timestamp`、`COMMENT ON`）；脚本落 `db/migration-dm/<module>/` | **必须有 DM 实例**；没有则只交付脚本与适配代码，文档标注“未实机验证” |
+| **M4 达梦 DM8** | 独立转换器 `convert-to-dm.mjs`；55 个脚本落 `db/migration-dm/<module>/`，另有整库脚本 `deploy/sql/lingxiao-1.4.0-dm.sql` | **没有 DM 实例**：只交付脚本与适配代码，不写“已支持”；验证入口与风险见 §17.12 |
 | **M5 交付物** | `application-postgresql.yml` / `application-dm.yml`、`deploy/sql/init-db-postgresql.sql`、README 三库启动说明、CI 加 PG service | 打包与文档齐；DM 走客户环境验收 |
 
 ### 17.4 转换规则（MySQL → PG / DM）
@@ -522,31 +522,30 @@ test:kingbase:  { runner: kingbase-runner }  # 厂商环境 / 自建 runner
 
 ### 17.5 代码改动点
 
-```java
-public enum DatabaseVendor { MYSQL, POSTGRESQL, DM, KINGBASE }
+实际实现（M1 落地）：
 
-public interface DatabaseDialect {
-    DatabaseVendor vendor();
-    DbType mybatisDbType();
-    String historyTable();          // flyway_mysql_history / flyway_postgresql_history / flyway_dm_history
-    String limitOne(String sql);    // MySQL/PG: LIMIT 1；DM: FETCH FIRST 1 ROWS ONLY
-    String upsert(String table, List<String> columns, List<String> conflictColumns);
+```java
+public enum DatabaseVendor { MYSQL("mysql","flyway_schema_history"), POSTGRESQL(...), DM(...), KINGBASE(...) }
+
+public final class DatabaseVendors {
+    static DatabaseVendor resolve(String configured, String productName);
 }
 ```
 
 - 识别顺序：`lx.db.vendor` 配置 → `DatabaseMetaData.getDatabaseProductName()` → 不认识直接启动失败。
-- `MybatisPlusConfig` 的 `DbType` 从硬编码改为 `dialect.mybatisDbType()`。
+- `MybatisPlusConfig` 产出 `databaseVendor` Bean，分页 `DbType` 按厂商映射（MYSQL / POSTGRE_SQL / DM / KINGBASE_ES）。
 - `ModuleMigrationLocations` 增加方言维度：**平行目录** `classpath:db/migration-<vendor>/<module>`（非 MySQL 厂商必走此目录；MySQL 永远走 `db/migration/<module>`，现有目录不动，等于天然兼容）。
+- history 表名由 `DatabaseVendor.historyTable()` 提供，`LxFrameworkAutoConfiguration` 写进 Flyway 配置。
 - `ON DUPLICATE` 那处改成「先查 → 有则 update 累加 → 无则 insert，唯一键冲突时重试一次」，三库同一套代码。
 
 ### 17.6 验证矩阵与前提
 
 | 库 | 版本 | 怎么验 | 前提 |
 |---|---|---|---|
-| MySQL | 5.7（本机） | 现有 384 项测试 + 十套脚本，行为必须完全不变 | 无 |
+| MySQL | 5.7（本机） | 现有 393 项测试 + 十套脚本，行为必须完全不变 | 无 |
 | MySQL | 8.0 | 同 5.7，另跑一次 Flyway + 冒烟 | 需要 8.0 实例（本机只有 5.7，需下载或 Docker） |
 | PostgreSQL | 16 | Flyway 全量迁移 + 登录 + 一条审批流程 + 门户只读接口 | 需要 PG 实例；可下载 Windows 便携版在本机 5433 起一套 |
-| 达梦 DM8 | 8.1.x | Flyway 迁移 + 登录 + 审批 | **需要 DM 实例与驱动**，本机没有；没有就只交付代码与脚本，标注未验证 |
+| 达梦 DM8 | 8.1.3+ | 用 disql 执行 `deploy/sql/lingxiao-1.4.0-dm.sql` + 登录 + 审批（Flyway Community 不支持 DM） | **需要 DM 实例与驱动**，本机没有；当前只有静态检查，标注未验证 |
 
 > 说明：Flowable 自带 DM 的建表脚本，但**我们没有 DM 实例，不能声称“支持”**；文档里只能写“适配代码与脚本已就绪，待环境验证”。
 
@@ -634,8 +633,8 @@ MySQL 5.7 API 冒烟    profile=200、admin 登录成功、示例流程 6 条（
 
 **已知限制**
 
-- 只改到“代码能跑多库”，PG 迁移与实测在 §17.11，达梦（M4）尚未产出脚本。
-- 达梦没有实例，M4 只能交付脚本并标注未实机验证。
+- PG 迁移与实测见 §17.11；达梦脚本与适配见 §17.12（**未实机验证**）。
+- 达梦没有实例，相关结论只到静态检查。
 
 ### 17.11 M3 PostgreSQL 落地记录（2026-12-01）
 
@@ -701,3 +700,95 @@ MySQL 回归    clean package 后 392 项 / 67 类全绿；MySQL 5.7 启动 + �
 - 只在 PostgreSQL 16.4 验证，未测 12/13/14/15/17。
 - `json→jsonb` 后列内键顺序不保证，代码按 JSON 对象读取，不依赖顺序。
 - DM（M4）尚无脚本；金仓不在本期范围。
+
+### 17.12 M4 ���� DM8���ű���������루δʵ����֤��2026-12-01��
+
+��Լ��������**û�� DM ʵ����Ҳû�����κ���������֤**���������ǡ������Ľű� + ��������������롱��
+�ĵ���ֿ��ﶼ��д����֧�֡���
+
+**������**
+
+| �� | ���� |
+|---|---|
+| ת���� | `tools/sql-convert/convert-to-dm.mjs`������ PostgreSQL ���׷־�/ע�ͽ�������������� |
+| ģ��Ǩ�� | 55 ���ű� �� `db/migration-dm/<module>/`���汾���� MySQL һһ��Ӧ |
+| ����ű� | `deploy/sql/lingxiao-1.4.0-dm.sql`���� V1~V55 ����ƴ�ӣ��� disql ִ�У� |
+| ���� | `application-dm.yml`��DM ������`lx.db.vendor=dm`��`spring.flyway.enabled=false` |
+| ���� | `com.dameng:DmJdbcDriver18:8.1.3.140`��BOM �ܰ汾��`lx-boot` runtime�� |
+| ���� | `ModuleMigrationLocationsVendorTest` ���� DM Ŀ¼���� |
+
+**DM ת�������� PG ��ͬ�Ĳ��֣�**
+
+| MySQL | DM8 |
+|---|---|
+| `datetime(3)` / `datetime` | `TIMESTAMP(3)` / `TIMESTAMP` |
+| `longtext` / `mediumtext` / `text` / `json` | `CLOB` |
+| `tinyint` / `tinyint(1)` | `SMALLINT` |
+| `NOW(3)` / `CURRENT_TIMESTAMP(3)` | `CURRENT_TIMESTAMP` |
+| `IF(cond,a,b)` | `CASE WHEN �� THEN �� ELSE �� END` |
+| `IFNULL(a,b)` | `NVL(a,b)` |
+| `UUID_SHORT()` | `seq_lx_seed.NEXTVAL`���ű���ͷ�����У� |
+| ���� `VALUES (..),(..)` | ��ɶ������� `INSERT`��DM Ĭ�ϰ� Oracle ϰ�ߣ� |
+| `INSERT IGNORE` | `INSERT`������ű�����ȫ�¿�һ���԰�װ����ƣ� |
+| `UPDATE �� JOIN �� SET �� WHERE` | ����Ӳ�ѯ + `EXISTS` |
+| `DELETE a FROM t a JOIN u b ON ��` | `DELETE �� WHERE ROWID IN (SELECT a.ROWID �� JOIN ��)` |
+| `ALTER TABLE �� MODIFY COLUMN c def` | `ALTER TABLE �� MODIFY (c def)` |
+| `ALTER TABLE �� DROP INDEX i` | `DROP INDEX i` |
+| ���� `COMMENT` / ��β `COMMENT=` | `COMMENT ON COLUMN` / `COMMENT ON TABLE` |
+
+`GENERATED ALWAYS AS (��) STORED`��V33 ������Ψһ�������У�**��ԭ������**����DM8 8.1.3 �Ƿ�֧��������
+û��ʵ�����飬���Ǳ������ĵ�����գ���Ŀ��汾��֧�֣���Ҫ�ĳɺ��������������ձ�����
+
+**Flyway ��Ӳ����**
+
+Flyway 7.15 Community �� `org/flywaydb/core/internal/database/` ��û���κδ���ʵ�֣������ᱨ
+��Unsupported Database: DM DBMS������ˣ�
+
+- `application-dm.yml` ��ʽ�ر� Flyway��
+- ������ `deploy/sql/lingxiao-1.4.0-dm.sql`��disql��ִ�У�
+- ���ͻ��� Flyway Teams ���ɣ��ɸĻ� `spring.flyway.enabled=true`���ű�Ŀ¼�Ѱ�
+  `db/migration-dm/<module>` ׼���ã���**��Ҫ**���ֹ�������ã�������ʷ���Բ��ϣ���
+
+**����ǰ�ᣨд�� `application-dm.yml` ע�ͣ�**
+
+1. ʵ������ʱ `LENGTH_IN_CHAR=1`�����ַ��Ƴ��������� `varchar(32)` �����Ļᳬ����
+2. Ŀ���Ϊ�տ⣻�ű����ݵȣ�`INSERT IGNORE` ��������ȥ������
+3. Ӧ���˺���Ҫ��Ŀ�� schema �Ľ�������������������Ȩ�ޣ�
+4. ����Ĭ�ϰ�δ�����ŵı�ʶ���۳ɴ�д�������� SQL ȫ��Сд�����ţ�����һ�¼��ɡ�
+
+**���������ļ�飨ȫ���Ǿ�̬��� DM ������**
+
+```text
+ת��        55 ���ļ���66 �ű� / 84 ������ / 1340 �� INSERT / 1 ������ ���� �� MySQL �����һ��
+�������    ENGINE= / CHARSET / ������ / INSERT IGNORE / ON DUPLICATE / NOW( / UUID_SHORT / IF( �ȹ���
+��������    84 ����������40 ��Լ���������ⷶΧ�����ظ���DM ������/Լ������ schema ����
+����        mvn test 393 �� / 67 ��ȫ�̣�+1 �� DM Ŀ¼��������package �� jar �ں� DM ������ application-dm.yml
+MySQL �ع�  5.7 ���� + ��¼ + 6 ��ʾ������ + 5 ��ʾ������ͨ����ȷ����������/���ò�Ӱ��Ĭ�Ͽ⣩
+```
+
+**�����嵥���õ� DM ������˳���飩**
+
+| ���� | Ӱ�� | �������� |
+|---|---|---|
+| ������ `GENERATED �� STORED` ����֧�� | V33 Ǩ��ʧ�� | ��Ϊ����Ψһ������`CREATE UNIQUE INDEX �� ON mem_user (tenant_id, CASE WHEN del_flag='0' THEN username END)` |
+| `VARCHAR` ���ֽڼƳ� | ����д�볬�� | ����ʱ `LENGTH_IN_CHAR=1` |
+| �մ��� NULL ���壨Oracle ϰ�ߣ� | Ψһ��/Ĭ��ֵ��Ϊ���� | ����ʱ�ص���ֻ��š�����Ϊ�յ���ʷ���� |
+| DM �����֣��� `LEVEL` / `TYPE`�� | ����ʧ�� | ������������˫���Ż�����������ȷ�� |
+| `DBMS_RANDOM` δʹ�ã�������Ȩ�޿������� | ʾ�����ݲ���ʧ�� | ���� `CREATE SEQUENCE`����ĳɹ̶������� |
+| ����ű��ظ�ִ�� | ������ͻ | ֻ�ڿտ�ִ��һ�Σ����������������ű� |
+| δ��ʵ����֤ | ���ܶ���ơ�֧�ִ��Ρ� | README / �ĵ�ֻд���ű�������δ��֤�� |
+
+**��֤��ڣ���ʵ����**
+
+```bash
+# 1. ���⣨���ַ��Ƴ���
+disql SYSDBA/SYSDBA@127.0.0.1:5236 -e "CREATE DATABASE LINGXIAO ... "
+
+# 2. ����
+disql SYSDBA/SYSDBA@127.0.0.1:5236 \`deploy/sql/lingxiao-1.4.0-dm.sql\`
+
+# 3. ������application-dm.yml��
+java -jar lx-boot/target/lingxiao.jar --spring.profiles.active=dm
+
+# 4. ð�̣���¼ �� ������ 6 ��ʾ������ / 5 ��ʾ������ �� ����һ����ͬ��
+```

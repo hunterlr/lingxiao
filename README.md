@@ -179,7 +179,7 @@
 | 工具 | Hutool 5.8 · Lombok · Velocity 2.3（代码生成模板）· Thumbnailator 0.4.8 |
 | 前端 | Vue 3.5 · Vite 5 · Element Plus 2.8 · Pinia 2 · Vue Router 4 · axios |
 | 门户 | Nuxt 3.21 · Vue 3.5 · Nitro 2（SSR，纯 CSS，无 UI 框架） |
-| 数据库 | MySQL 5.7 / 8.0（首发，主支持）· PostgreSQL 16（迁移脚本齐全，已实测）· 达梦 DM8（适配中，未实机验证）· 人大金仓（未开始） |
+| 数据库 | MySQL 5.7 / 8.0（首发，主支持）· PostgreSQL 16（迁移脚本齐全，已实测）· 达梦 DM8（脚本与适配已就绪，未实机验证）· 人大金仓（未开始） |
 
 依赖版本统一收口在 [`lx-dependencies/pom.xml`](lx-dependencies/pom.xml)，逐项用途见 [docs/22-dependencies.md](docs/22-dependencies.md)。
 

@@ -151,7 +151,7 @@ LingXiao is a **modular monolith** foundation for back-office systems. It is not
 | API docs | SpringDoc 1.7 + Knife4j 4.4 |
 | Utilities | Hutool 5.8 · Lombok · Velocity 2.3 (codegen templates) · Thumbnailator 0.4.8 |
 | Frontend | Vue 3.5 · Vite 5 · Element Plus 2.8 · Pinia 2 · Vue Router 4 · axios |
-| Database | MySQL 5.7 / 8.0 (primary) · PostgreSQL 16 (full migration set, verified) · DM8 (in progress, not yet verified on a real instance) · KingbaseES (not started) |
+| Database | MySQL 5.7 / 8.0 (primary) · PostgreSQL 16 (full migration set, verified) · DM8 (scripts and adapter ready, not verified on a real instance) · KingbaseES (not started) |
 
 All versions are pinned in [`lx-dependencies/pom.xml`](lx-dependencies/pom.xml); the per-dependency ledger is in [docs/22-dependencies.md](docs/22-dependencies.md).
 

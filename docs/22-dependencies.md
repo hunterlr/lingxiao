@@ -115,6 +115,8 @@
 | `HikariCP` | 4.0.3 | 默认连接池 |
 | `flyway-core` | 7.15.0 | 数据库版本迁移 |
 | `mysql-connector-j` | 8.0.33 | MySQL 驱动（runtime） |
+| `postgresql` | 42.7.3 | PostgreSQL 驱动（runtime） |
+| `DmJdbcDriver18` | 8.1.3.140 | 达梦 DM8 驱动（runtime，未实机验证） |
 
 ### 2.6 认证与密码（6）
 

@@ -7049,3 +7049,35 @@ catalog ä¼šæŠŠåŒå®žä¾‹**å…¶å®ƒåº“**çš„è¡¨ä¹Ÿç®—è¿›æ¥ï¼Œå¼€å‘åº“é‡Œæ­£å¥½æœ‰ `
 
 ±¾µØ¶ÔÕÕ£º¸É¾»Ä¿Â¼£¨ÎÞ node_modules£©Ö´ÐÐ `npm ci` ¡ú `check-portal-i18n` ¡ú `npm run build`£¬
 ÔÚ `CI=true` ÏÂÈ«²¿Í¨¹ý£¨575 ¸ö°ü£¬build 11.5 Ãë£©£¬ÅÅ³ýËøÎÄ¼þÓë´úÂëÎÊÌâ¡£
+
+## 86. ¶à¿â M4£º´ïÃÎ DM8 ½Å±¾ÓëÊÊÅä£¨Î´Êµ»úÑéÖ¤£¬2026-12-01£©
+
+·½°¸¼û `docs/14` ¡ì17£¬ÂäµØ¼ÇÂ¼¼û ¡ì17.12£¬Íê³É¼ÇÂ¼¼û `docs/13` ¡ì12.57¡£
+
+**ÎªÊ²Ã´ÊÇ¶ÀÁ¢×ª»»Æ÷**
+
+DM µÄ INSERT/¶àÐÐ VALUES¡¢UPDATE JOIN¡¢DELETE JOIN¡¢×ÔÔö/ÐòÁÐ¡¢ÀàÐÍ¶¼Óë PG ²»Í¬£¬
+Ó²Èû½ø `convert-to-postgres.mjs` »áÈÃÁ½Ì×¹æÔò»¥ÏàÎÛÈ¾£»ÐÂÔö `convert-to-dm.mjs`£¬
+¹²ÓÃ¡°·Ö¾ä / È¥×¢ÊÍ / ¶¥²ã¶ººÅÇÐ·Ö¡±µÄË¼Â·£¬¹æÔò¸÷×Ô¶ÀÁ¢¡£
+
+**DM µÄ¹Ø¼ü¸ÄÐ´**
+
+- ¶àÐÐ `VALUES` ²ðµ¥ÐÐ£¨DM Ä¬ÈÏ Oracle Ï°¹ß£¬²»±£Ö¤½ÓÊÜ MySQL µÄ `(..),(..)`£©£»
+- `INSERT IGNORE` È¥µô IGNORE£¨Õû¿â½Å±¾°´È«ÐÂ¿âÒ»´ÎÐÔ°²×°£©£»
+- `UUID_SHORT()` ¡ú `seq_lx_seed.NEXTVAL`£¬V1 ½Å±¾¶¥²¿½¨ÐòÁÐ£»
+- `UPDATE ¡­ JOIN` ¡ú Ïà¹Ø×Ó²éÑ¯ + `EXISTS`£»
+- `DELETE a FROM t a JOIN ¡­` ¡ú `DELETE ¡­ WHERE ROWID IN (SELECT a.ROWID ¡­)`£»
+- `MODIFY COLUMN` ¡ú `MODIFY (col def)`£»`DROP INDEX i ON t` ¡ú `DROP INDEX i`£»
+- ÀàÐÍ£º`datetime(3)`¡ú`TIMESTAMP(3)`¡¢`text`/`json`¡ú`CLOB`¡¢`tinyint`¡ú`SMALLINT`¡¢`IF`¡ú`CASE WHEN`¡¢`NOW(3)`¡ú`CURRENT_TIMESTAMP`¡£
+
+**Flyway ÏÞÖÆ**
+
+Flyway 7.15 Community µÄ database °üÀïÃ»ÓÐ´ïÃÎ£¬Æô¶¯»á ¡°Unsupported Database¡±¡£
+ËùÒÔ `application-dm.yml` ¹Ø±Õ Flyway£¬½¨±í×ß `deploy/sql/lingxiao-1.4.0-dm.sql`¡£
+
+**ÑéÖ¤£¨È«²¿·Ç DM »·¾³£©**
+
+- ×ª»»£º55 ÎÄ¼þ£»66 ±í / 84 Ë÷Òý / 1340 INSERT / 1 ÐòÁÐ£¬Óë MySQL ²à¼ÆÊýÒ»ÖÂ£»²ÐÁô¼ì²é¹éÁã¡£
+- Ë÷ÒýÃû / Ô¼ÊøÃûÕû¿âÎÞÖØ¸´£¨DM ÊÇ schema ¼¶ÃüÃû£©¡£
+- `mvn test` 393 Ïî / 67 Àà£¨+1 DM Ä¿Â¼ÓÃÀý£©£»jar ÄÚº¬ DM Çý¶¯Óë `application-dm.yml`¡£
+- MySQL 5.7 Æô¶¯ + µÇÂ¼ + 6 ÌõÊ¾ÀýÁ÷³Ì + 5 ÕÅÊ¾Àý±íµ¥Í¨¹ý¡£

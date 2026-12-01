@@ -28,7 +28,8 @@ lingxiao-1.4.0/
 │  └─ lingxiao.conf             # Nginx 示例（后台 + 门户两个 server）
 ├─ sql/
 │  ├─ init-db.sql               # 建库 / 建账号 / 授权
-│  └─ lingxiao-1.4.0.sql        # 数据库快照（99 张表 + 初始数据，可选导入）
+│  ├─ lingxiao-1.4.0.sql        # MySQL 快照（99 张表 + 初始数据，可选导入）
+│  └─ lingxiao-1.4.0-dm.sql     # 达梦 DM8 整库脚本（disql 导入，未实机验证）
 ├─ data/upload/                 # 本地文件存储（运行时写入）
 ├─ logs/                        # 日志
 └─ run/                         # pid 文件（后端 lingxiao.pid / 门户 portal.pid）
@@ -125,6 +126,20 @@ mysql -uroot -p < deploy/sql/lingxiao-1.4.0.sql
 
 两种方式选一种即可；正式环境建议用方式一（Flyway），快照主要用于本地开发、
 演示环境和“clone 下来马上能点”的场景。
+
+### 4.2 达梦 DM8（未实机验证）
+
+达梦不能走 Flyway——Flyway 7.15 Community 没有 DM 实现。用整库脚本手工导入：
+
+```bash
+disql SYSDBA/SYSDBA@127.0.0.1:5236 `deploy/sql/lingxiao-1.4.0-dm.sql`
+```
+
+- 约 508 KB，V1~V55 全量，按版本号排序拼接；66 张业务表 + 30 张 `ACT_*` 由工作流模块首次启动自建；
+- 实例必须按**字符计长**创建（`LENGTH_IN_CHAR=1`），否则 `varchar` 存中文会超长；
+- 只在全新空库执行一次；脚本不幂等（已去掉 `INSERT IGNORE` 语义）；
+- 启动加 `--spring.profiles.active=dm`，该 profile 已关闭 Flyway；
+- 这套脚本**没有在真实 DM 实例上跑过**，风险与验证入口见 `docs/14` §17.12。
 
 ---
 

@@ -44,6 +44,8 @@
         <mysql.version>8.0.33</mysql.version>
         <!-- PostgreSQL 驱动：16 服务端 + JDK 8 兼容线（42.7.x 仍支持 Java 8） -->
         <postgresql.version>42.7.3</postgresql.version>
+        <!-- 达梦 DM8 JDBC 驱动（JDK 8 可用）；仅运行时需要，未实机验证 -->
+        <dameng.version>8.1.3.140</dameng.version>
         <lombok.version>1.18.30</lombok.version>
         <!-- SpringDoc 1.7.x 是兼容 Spring Boot 2.7 的最后一组 1.x 版本 -->
         <springdoc.version>1.7.0</springdoc.version>
@@ -215,6 +217,11 @@
                 <groupId>org.postgresql</groupId>
                 <artifactId>postgresql</artifactId>
                 <version>${postgresql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dameng</groupId>
+                <artifactId>DmJdbcDriver18</artifactId>
+                <version>${dameng.version}</version>
             </dependency>
 
             <!-- SpringDoc：按 Controller 生成 OpenAPI 3 文档；Knife4j 的底层实现 -->

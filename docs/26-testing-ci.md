@@ -231,7 +231,7 @@ mvn -B -ntp -DskipTests package
 |---|---|---|
 | `backend` | 矩阵 JDK **8 / 11 / 17**；`mvn -B -ntp test`；JDK 8 额外 `package` | 证明同一份源码在三个 LTS 上都能编译、测试、打包 |
 | `frontend` | Node 20；`npm ci` + `node scripts/check-i18n-keys.mjs` + `npm run build` | 证明后台锁文件可复现、构建不依赖本机缓存，且中英文案键集合一致 |
-| `portal` | Node 20；`npm ci` + `npm run build` | 证明门户工程能独立构建；`nuxt build` 不连后端也不需要数据库 |
+| `portal` | Node 20；`npm ci` + `node scripts/check-portal-i18n.mjs` + `npm run build` | 证明门户工程能独立构建；`nuxt build` 不连后端也不需要数据库；文案自检通过 |
 
 触发条件：
 
@@ -244,6 +244,10 @@ mvn -B -ntp -DskipTests package
 - `surefire-jdk8/11/17`：各 JDK 的测试报告（保留 7 天）；
 - `lx-ui-admin-dist`：后台 `dist`（保留 7 天）；
 - `lx-ui-portal-output`：门户 `.output`（保留 7 天）。
+
+> `actions/upload-artifact@v4` 默认 `include-hidden-files: false`，而 Nitro 产物目录名是 `.output`，
+> 不加该开关会“构建成功但上传判无文件”，配合 `if-no-files-found: error` 直接红。
+> 门户 job 已显式设置 `include-hidden-files: true`。
 
 ### 6.1 启用前提
 

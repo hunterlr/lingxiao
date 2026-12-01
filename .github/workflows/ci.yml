@@ -129,5 +129,8 @@ jobs:
         with:
           name: lx-ui-portal-output
           path: lx-ui-portal/.output
+          # upload-artifact v4 默认跳过以 . 开头的文件/目录，.output 会被整体忽略，
+          # 再叠加 if-no-files-found: error 就是“构建成功、上传必红”。Nitro 产物必须显式放开。
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7

@@ -106,7 +106,31 @@ mysql -uroot -p < deploy/sql/init-db.sql
 执行前记得把 `init-db.sql` 里的 `CHANGE_ME` 换成真实密码，并同步到
 `DB_PASSWORD` 环境变量。
 
-### 4.1 方式二：导入现成数据（可选）
+### 4.1 PostgreSQL 初始化
+
+PostgreSQL 用同一套应用代码，只是驱动、连接串和厂商不同：
+
+```bash
+psql -U postgres -f deploy/sql/init-db-postgresql.sql
+```
+
+脚本建角色 `lingxiao`、库 `lingxiao`（UTF8）并授权；业务表同样由 Flyway 在首次启动时创建
+（`db/migration-postgresql/**`，当前到 V55）。
+
+启动时用环境变量切换，不需要改 jar：
+
+```bash
+DB_DRIVER=org.postgresql.Driver \
+DB_URL='jdbc:postgresql://127.0.0.1:5432/lingxiao?stringtype=unspecified' \
+DB_USER=lingxiao DB_PASSWORD='你的密码' DB_VENDOR=postgresql \
+java -jar lingxiao.jar --spring.profiles.active=prod
+```
+
+- 连接串的 `stringtype=unspecified` 不能省，否则写 `jsonb` 列会报类型不匹配；
+- `DB_VENDOR` 留空也能按元数据识别，代理层（如 pgbouncer）建议显式写 `postgresql`；
+- flyway 历史表自动用 `flyway_postgresql_history`，与 MySQL 的 `flyway_schema_history` 互不干扰。
+
+### 4.2 方式二：导入现成数据（可选）
 
 如果不想等 Flyway 逐条迁移，或者想直接拿到一套配好的后台数据（菜单、角色、
 参数、字典、定时任务都在），导入同目录的版本快照：
@@ -127,7 +151,9 @@ mysql -uroot -p < deploy/sql/lingxiao-1.4.0.sql
 两种方式选一种即可；正式环境建议用方式一（Flyway），快照主要用于本地开发、
 演示环境和“clone 下来马上能点”的场景。
 
-### 4.2 达梦 DM8（未实机验证）
+### 4.3 达梦 DM8（暂停，未实机验证）
+
+> 2026-12-01 暂停投入：没有实例可验收，脚本保留但不再继续改；恢复前按 `docs/14` §17.12 验证。
 
 达梦不能走 Flyway——Flyway 7.15 Community 没有 DM 实现。用整库脚本手工导入：
 

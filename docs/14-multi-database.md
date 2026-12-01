@@ -499,7 +499,7 @@ test:kingbase:  { runner: kingbase-runner }  # 厂商环境 / 自建 runner
 | **M2 清理业务 SQL 方言点** | 4 处 `LIMIT` 改成 MyBatis-Plus 分页或方言方法；`ON DUPLICATE` 改“先查后写 + 唯一键重试”；`findInSet` 类工具方法进方言接口 | MySQL 现有 384 项测试与十套脚本全绿；`grep LIMIT/ON DUPLICATE` 在业务代码里归零 |
 | **M3 PostgreSQL** | 转换脚本 `tools/sql-convert` + 55 个 PG 迁移落 `db/migration-postgresql/<module>/`（**不是** `<module>/postgresql/`，原因见 17.11）；本地起 PG 16 实跑 Flyway + 登录 + 工作流冒烟 | PG 全新库能迁移到 V55、登录成功、发起/审批一条流程 |
 | **M4 达梦 DM8** | 独立转换器 `convert-to-dm.mjs`；55 个脚本落 `db/migration-dm/<module>/`，另有整库脚本 `deploy/sql/lingxiao-1.4.0-dm.sql` | **没有 DM 实例**：只交付脚本与适配代码，不写“已支持”；验证入口与风险见 §17.12 |
-| **M5 交付物** | `application-postgresql.yml` / `application-dm.yml`、`deploy/sql/init-db-postgresql.sql`、README 三库启动说明、CI 加 PG service | 打包与文档齐；DM 走客户环境验收 |
+| **M5 交付物** | `application-postgresql.yml` / `application-dm.yml`、`deploy/sql/init-db-postgresql.sql`、`deploy/config` 双库环境变量、README 双库启动说明 | PG 初始化脚本与 prod 配置已补（见 `docs/13` §12.58）；CI 的 PG service 暂缓；DM 暂停 |
 
 ### 17.4 转换规则（MySQL → PG / DM）
 
@@ -701,23 +701,23 @@ MySQL 回归    clean package 后 392 项 / 67 类全绿；MySQL 5.7 启动 + �
 - `json→jsonb` 后列内键顺序不保证，代码按 JSON 对象读取，不依赖顺序。
 - DM（M4）尚无脚本；金仓不在本期范围。
 
-### 17.12 M4 ���� DM8���ű���������루δʵ����֤��2026-12-01��
+### 17.12 M4 达梦 DM8：脚本与适配（⏸ 暂停，未实机验证，2026-12-01）
 
-��Լ��������**û�� DM ʵ����Ҳû�����κ���������֤**���������ǡ������Ľű� + ��������������롱��
-�ĵ���ֿ��ﶼ��д����֧�֡���
+> **2026-12-01 暂停**：没有 DM 实例，继续投入无法验收。交付内容保留，状态只到“脚本与静态检查”，
+> 不写“已支持”；恢复时按本节末尾的验证入口跑通再改状态。
 
-**������**
+**交付物**
 
-| �� | ���� |
+| 项 | 内容 |
 |---|---|
-| ת���� | `tools/sql-convert/convert-to-dm.mjs`������ PostgreSQL ���׷־�/ע�ͽ�������������� |
-| ģ��Ǩ�� | 55 ���ű� �� `db/migration-dm/<module>/`���汾���� MySQL һһ��Ӧ |
-| ����ű� | `deploy/sql/lingxiao-1.4.0-dm.sql`���� V1~V55 ����ƴ�ӣ��� disql ִ�У� |
-| ���� | `application-dm.yml`��DM ������`lx.db.vendor=dm`��`spring.flyway.enabled=false` |
-| ���� | `com.dameng:DmJdbcDriver18:8.1.3.140`��BOM �ܰ汾��`lx-boot` runtime�� |
-| ���� | `ModuleMigrationLocationsVendorTest` ���� DM Ŀ¼���� |
+| 转换器 | `tools/sql-convert/convert-to-dm.mjs`（复用“分句 / 去注释 / 顶层逗号切分”思路，规则独立） |
+| 模块迁移 | 55 个脚本 → `db/migration-dm/<module>/`，版本号与 MySQL 一一对应 |
+| 整库脚本 | `deploy/sql/lingxiao-1.4.0-dm.sql`（按 V1~V55 排序拼接，用 disql 执行） |
+| 配置 | `application-dm.yml`：DM 驱动、`lx.db.vendor=dm`、`spring.flyway.enabled=false` |
+| 驱动 | `com.dameng:DmJdbcDriver18:8.1.3.140`（BOM 管版本，`lx-boot` runtime） |
+| 测试 | `ModuleMigrationLocationsVendorTest` 增加 DM 目录用例 |
 
-**DM ת�������� PG ��ͬ�Ĳ��֣�**
+**DM 转换规则（与 PG 不同的部分）**
 
 | MySQL | DM8 |
 |---|---|
@@ -725,70 +725,71 @@ MySQL 回归    clean package 后 392 项 / 67 类全绿；MySQL 5.7 启动 + �
 | `longtext` / `mediumtext` / `text` / `json` | `CLOB` |
 | `tinyint` / `tinyint(1)` | `SMALLINT` |
 | `NOW(3)` / `CURRENT_TIMESTAMP(3)` | `CURRENT_TIMESTAMP` |
-| `IF(cond,a,b)` | `CASE WHEN �� THEN �� ELSE �� END` |
+| `IF(cond,a,b)` | `CASE WHEN … THEN … ELSE … END` |
 | `IFNULL(a,b)` | `NVL(a,b)` |
-| `UUID_SHORT()` | `seq_lx_seed.NEXTVAL`���ű���ͷ�����У� |
-| ���� `VALUES (..),(..)` | ��ɶ������� `INSERT`��DM Ĭ�ϰ� Oracle ϰ�ߣ� |
-| `INSERT IGNORE` | `INSERT`������ű�����ȫ�¿�һ���԰�װ����ƣ� |
-| `UPDATE �� JOIN �� SET �� WHERE` | ����Ӳ�ѯ + `EXISTS` |
-| `DELETE a FROM t a JOIN u b ON ��` | `DELETE �� WHERE ROWID IN (SELECT a.ROWID �� JOIN ��)` |
-| `ALTER TABLE �� MODIFY COLUMN c def` | `ALTER TABLE �� MODIFY (c def)` |
-| `ALTER TABLE �� DROP INDEX i` | `DROP INDEX i` |
-| ���� `COMMENT` / ��β `COMMENT=` | `COMMENT ON COLUMN` / `COMMENT ON TABLE` |
+| `UUID_SHORT()` | `seq_lx_seed.NEXTVAL`（V1 脚本顶部建序列） |
+| 多行 `VALUES (..),(..)` | 拆成多条单行 `INSERT`（DM 默认按 Oracle 习惯） |
+| `INSERT IGNORE` | `INSERT`（整库脚本按“全新库一次性安装”设计） |
+| `UPDATE … JOIN … SET … WHERE` | 相关子查询 + `EXISTS` |
+| `DELETE a FROM t a JOIN u b ON …` | `DELETE … WHERE ROWID IN (SELECT a.ROWID … JOIN …)` |
+| `ALTER TABLE … MODIFY COLUMN c def` | `ALTER TABLE … MODIFY (c def)` |
+| `ALTER TABLE … DROP INDEX i` | `DROP INDEX i` |
+| 列内 `COMMENT` / 表尾 `COMMENT=` | `COMMENT ON COLUMN` / `COMMENT ON TABLE` |
+| `CLOB … DEFAULT NULL` | 去掉 DEFAULT（DM/Oracle 的 LOB 列不接受默认值） |
 
-`GENERATED ALWAYS AS (��) STORED`��V33 ������Ψһ�������У�**��ԭ������**����DM8 8.1.3 �Ƿ�֧��������
-û��ʵ�����飬���Ǳ������ĵ�����գ���Ŀ��汾��֧�֣���Ҫ�ĳɺ��������������ձ�����
+`GENERATED ALWAYS AS (…) STORED`（V33 的三个唯一键辅助列）**按原样保留**——DM8 8.1.3 是否支持生成列
+没有实例可验，这是最大单点风险；若目标版本不支持，需要改成函数索引（见风险表）。
 
-**Flyway ��Ӳ����**
+**Flyway 的硬限制**
 
-Flyway 7.15 Community �� `org/flywaydb/core/internal/database/` ��û���κδ���ʵ�֣������ᱨ
-��Unsupported Database: DM DBMS������ˣ�
+Flyway 7.15 Community 的 `org/flywaydb/core/internal/database/` 里没有任何达梦实现，启动会报
+“Unsupported Database: DM DBMS”。因此：
 
-- `application-dm.yml` ��ʽ�ر� Flyway��
-- ������ `deploy/sql/lingxiao-1.4.0-dm.sql`��disql��ִ�У�
-- ���ͻ��� Flyway Teams ���ɣ��ɸĻ� `spring.flyway.enabled=true`���ű�Ŀ¼�Ѱ�
-  `db/migration-dm/<module>` ׼���ã���**��Ҫ**���ֹ�������ã�������ʷ���Բ��ϣ���
+- `application-dm.yml` 显式关闭 Flyway；
+- 建表用 `deploy/sql/lingxiao-1.4.0-dm.sql`（disql）执行；
+- 若客户有 Flyway Teams 许可，可改回 `spring.flyway.enabled=true`，脚本目录已按
+  `db/migration-dm/<module>` 准备好，但**不要**和手工导入混用（否则历史表对不上）。
 
-**����ǰ�ᣨд�� `application-dm.yml` ע�ͣ�**
+**部署前提（写进 `application-dm.yml` 注释）**
 
-1. ʵ������ʱ `LENGTH_IN_CHAR=1`�����ַ��Ƴ��������� `varchar(32)` �����Ļᳬ����
-2. Ŀ���Ϊ�տ⣻�ű����ݵȣ�`INSERT IGNORE` ��������ȥ������
-3. Ӧ���˺���Ҫ��Ŀ�� schema �Ľ�������������������Ȩ�ޣ�
-4. ����Ĭ�ϰ�δ�����ŵı�ʶ���۳ɴ�д�������� SQL ȫ��Сд�����ţ�����һ�¼��ɡ�
+1. 实例创建时 `LENGTH_IN_CHAR=1`（按字符计长），否则 `varchar(32)` 存中文会超长；
+2. 目标库为空库；脚本不幂等（`INSERT IGNORE` 的语义已去掉）；
+3. 应用账号需要有目标 schema 的建表、建索引、建序列权限；
+4. 达梦默认把未加引号的标识符折成大写，本工程 SQL 全部小写无引号，保持一致即可。
 
-**���������ļ�飨ȫ���Ǿ�̬��� DM ������**
+**本轮做过的检查（全部是静态或非 DM 环境）**
 
 ```text
-ת��        55 ���ļ���66 �ű� / 84 ������ / 1340 �� INSERT / 1 ������ ���� �� MySQL �����һ��
-�������    ENGINE= / CHARSET / ������ / INSERT IGNORE / ON DUPLICATE / NOW( / UUID_SHORT / IF( �ȹ���
-��������    84 ����������40 ��Լ���������ⷶΧ�����ظ���DM ������/Լ������ schema ����
-����        mvn test 393 �� / 67 ��ȫ�̣�+1 �� DM Ŀ¼��������package �� jar �ں� DM ������ application-dm.yml
-MySQL �ع�  5.7 ���� + ��¼ + 6 ��ʾ������ + 5 ��ʾ������ͨ����ȷ����������/���ò�Ӱ��Ĭ�Ͽ⣩
+转换        55 个文件；66 张表 / 84 个索引 / 1340 条 INSERT / 1 个序列 —— 与 MySQL 侧计数一致
+残留检查    ENGINE= / CHARSET / 反引号 / INSERT IGNORE / ON DUPLICATE / NOW( / UUID_SHORT / IF( 等归零
+索引重名    84 个索引名、40 个约束名在整库范围内无重复（DM 的索引/约束名是 schema 级）
+构建        mvn test 393 项 / 67 类全绿（+1 个 DM 目录用例）；package 后 jar 内含 DM 驱动与 application-dm.yml
+MySQL 回归  5.7 启动 + 登录 + 6 条示例流程 + 5 张示例表单通过（确认新增驱动/配置不影响默认库）
 ```
 
-**�����嵥���õ� DM ������˳���飩**
+**风险清单（恢复投入时按顺序验）**
 
-| ���� | Ӱ�� | �������� |
+| 风险 | 影响 | 处理建议 |
 |---|---|---|
-| ������ `GENERATED �� STORED` ����֧�� | V33 Ǩ��ʧ�� | ��Ϊ����Ψһ������`CREATE UNIQUE INDEX �� ON mem_user (tenant_id, CASE WHEN del_flag='0' THEN username END)` |
-| `VARCHAR` ���ֽڼƳ� | ����д�볬�� | ����ʱ `LENGTH_IN_CHAR=1` |
-| �մ��� NULL ���壨Oracle ϰ�ߣ� | Ψһ��/Ĭ��ֵ��Ϊ���� | ����ʱ�ص���ֻ��š�����Ϊ�յ���ʷ���� |
-| DM �����֣��� `LEVEL` / `TYPE`�� | ����ʧ�� | ������������˫���Ż�����������ȷ�� |
-| `DBMS_RANDOM` δʹ�ã�������Ȩ�޿������� | ʾ�����ݲ���ʧ�� | ���� `CREATE SEQUENCE`����ĳɹ̶������� |
-| ����ű��ظ�ִ�� | ������ͻ | ֻ�ڿտ�ִ��һ�Σ����������������ű� |
-| δ��ʵ����֤ | ���ܶ���ơ�֧�ִ��Ρ� | README / �ĵ�ֻд���ű�������δ��֤�� |
+| 生成列 `GENERATED … STORED` 不被支持 | V33 迁移失败 | 改为函数唯一索引：`CREATE UNIQUE INDEX … ON mem_user (tenant_id, CASE WHEN del_flag='0' THEN username END)` |
+| `VARCHAR` 按字节计长 | 中文写入超长 | 建库时 `LENGTH_IN_CHAR=1` |
+| 空串与 NULL 语义（Oracle 习惯） | 唯一键/默认值行为差异 | 验收时重点测手机号、邮箱为空的历史数据 |
+| DM 保留字（如 `LEVEL` / `TYPE`） | 建表失败 | 按报错列名加双引号或改名，需逐个确认 |
+| 序列权限受限 | 示例数据插入失败 | 授予 `CREATE SEQUENCE`；或改成固定字面量 |
+| 整库脚本重复执行 | 主键冲突 | 只在空库执行一次；后续升级用增量脚本 |
+| 未经实机验证 | 不能对外称“支持达梦” | README / 文档只写“脚本就绪，未验证” |
 
-**��֤��ڣ���ʵ����**
+**验证入口（有实例后）**
 
 ```bash
-# 1. ���⣨���ַ��Ƴ���
+# 1. 建库（按字符计长）
 disql SYSDBA/SYSDBA@127.0.0.1:5236 -e "CREATE DATABASE LINGXIAO ... "
 
-# 2. ����
-disql SYSDBA/SYSDBA@127.0.0.1:5236 \`deploy/sql/lingxiao-1.4.0-dm.sql\`
+# 2. 导入
+disql SYSDBA/SYSDBA@127.0.0.1:5236 `deploy/sql/lingxiao-1.4.0-dm.sql`
 
-# 3. ������application-dm.yml��
+# 3. 启动（application-dm.yml）
 java -jar lx-boot/target/lingxiao.jar --spring.profiles.active=dm
 
-# 4. ð�̣���¼ �� ������ 6 ��ʾ������ / 5 ��ʾ������ �� ����һ����ͬ��
+# 4. 冒烟：登录 → 工作流 6 条示例流程 / 5 张示例表单 → 发起一条并同意
 ```

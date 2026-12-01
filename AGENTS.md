@@ -120,7 +120,9 @@ java -jar lx-boot/target/lingxiao.jar --lx.captcha.enabled=false
 - 前端 2 空格、组合式 API + `<script setup>`；后台新增用户可见文案必须中英双份
   （`lx-ui-admin/src/i18n/{zh-CN,en-US}.js`），提交前跑 `node scripts/check-i18n-keys.mjs`。
 - 后端错误与校验文案走 `i18n/messages*.properties`；不把中文硬编码进异常。
-- **不要用 PowerShell 管道改源码**（默认 ANSI 编码会把中文写坏），一律用编辑工具。
+- **不要用 PowerShell 管道改源码 / 文档**（`Add-Content`、`>`、`Set-Content` 默认 ANSI，会把中文写成 `?` 或 `U+FFFD`）；
+  追加或改写一律用编辑工具，或用 Node `fs.writeFileSync(path, text, 'utf8')`。
+  已经写坏的字符不可逆，只能重写整段——2026-12-01 就因此重写了 `docs/13` / `docs/14` / `docs/21` 的三段。
 - 不引入新依赖前先看 `docs/22-dependencies.md`；版本统一在 `lx-dependencies/pom.xml`。
 
 ## 5. 交付前检查

@@ -7008,76 +7008,100 @@ catalog 会把同实例**其它库**的表也算进来，开发库里正好有 `
 - 11 套回归脚本全部退出码 0。
 
 **没做**：PG / DM 迁移脚本与实机验证（M3/M4）。
-## 84. ��� M3��PostgreSQL Ǩ����ʵ�⣨2026-12-01��
+## 84. 多库 M3：PostgreSQL 迁移与实测（2026-12-01）
 
-������ `docs/14` ��17����ؼ�¼�� ��17.11����ɼ�¼�� `docs/13` ��12.56��
+方案见 `docs/14` §17，落地记录见 §17.11，完成记录见 `docs/13` §12.56。
 
-**ת����**
+**转换器**
 
-`tools/sql-convert/convert-to-postgres.mjs`���� `db/migration/<module>/V*.sql` ת��
-`db/migration-postgresql/<module>/`��55 ���ļ��汾�Ų��䡣�����ṹ��ע�͡�������`NOW(3)` ֮�⣬
-ʵ�ⲹ�� `IF()` �� `CASE WHEN`��`IFNULL` �� `COALESCE`��`UUID_SHORT()` �� ��� bigint��
-`INSERT IGNORE`/`ON DUPLICATE` �� `ON CONFLICT`��`UPDATE �� JOIN` �� `UPDATE �� FROM`��
-`DELETE �� JOIN` �� `DELETE �� USING`��`DROP INDEX �� ON` �� `DROP INDEX`��
-ת�����Լ� MySQL ר�в������в���ֱ��ʧ�ܡ�
+`tools/sql-convert/convert-to-postgres.mjs`：把 `db/migration/<module>/V*.sql` 转成
+`db/migration-postgresql/<module>/`，55 个文件版本号不变。除表结构、注释、自增、`NOW(3)` 之外，
+实测补了 `IF()` → `CASE WHEN`、`IFNULL` → `COALESCE`、`UUID_SHORT()` → 随机 bigint、
+`INSERT IGNORE`/`ON DUPLICATE` → `ON CONFLICT`、`UPDATE … JOIN` → `UPDATE … FROM`、
+`DELETE … JOIN` → `DELETE … USING`、`DROP INDEX … ON` → `DROP INDEX`。
+转换后自检 MySQL 专有残留，有残留直接失败。
 
-**Ŀ¼��Ϊƽ�нṹ**
+**目录改为平行结构**
 
-ԭ�ƻ� `db/migration/<module>/postgresql/`���� Flyway ��ݹ�ɨģ��Ŀ¼��MySQL ����ʱ�� PG ��
-`V1__` Ҳɨ�������� ��Found more than one migration with version 1�����ĳ�
-`db/migration-postgresql/<module>/`�����÷� MySQL ����ֻȡƽ��Ŀ¼�������䡣
-��Һ���� `clean package`������ `target/classes` ��ľ�Ŀ¼�ᱻ��� jar ���ֳ�ͻ��
+原计划 `db/migration/<module>/postgresql/`，但 Flyway 会递归扫模块目录，MySQL 启动时把 PG 的
+`V1__` 也扫进来，报 “Found more than one migration with version 1”。改成
+`db/migration-postgresql/<module>/`，并让非 MySQL 厂商只取平行目录、不回落。
+搬家后必须 `clean package`，否则 `target/classes` 里的旧目录会被打进 jar 复现冲突。
 
-**��֤��PG 16.4 ��Я�棬5433��������ɾ��**
+**验证（PG 16.4 便携版，5433，测完已删）**
 
-- 55 ���ű����汾˳���ڿտ�ִ�У�`files=55 OK=55 failed=0`��
-- Flyway Ǩ�Ƶ� V55��99 �ű����� 30 �� `ACT_*`����185 �˵���38 ������348 �����Լ���
-- Ӧ������ `vendor=postgresql`��`history=flyway_postgresql_history`����¼�빤����/�����б�������
-- �˵��� 23/23������ �� �������� �� ʱ���� �� ��ǩ/��ǩ/���� �� CMS �ύ��� �� ͬ�����ߡ�
-- MySQL 5.7 �ع飺clean build �� 392 �� / 67 ��ȫ�̣����� + ��¼ + ����/����ð��ͨ����
+- 55 个脚本按版本顺序在空库执行：`files=55 OK=55 failed=0`。
+- Flyway 迁移到 V55；99 张表（含 30 张 `ACT_*`）、185 菜单、38 参数、348 多语言键。
+- 应用启动 `vendor=postgresql`、`history=flyway_postgresql_history`；登录与工作流/表单列表正常。
+- 端到端 23/23：发起 → 两级审批 → 时间线 → 会签/或签/条件 → CMS 提交审核 → 同意上线。
+- MySQL 5.7 回归：clean build 后 392 项 / 67 类全绿，启动 + 登录 + 流程/表单冒烟通过。
 
-## 85. CI �Ż� job �޸���upload-artifact v4 ��������Ŀ¼��2026-12-01��
+## 85. CI 门户 job 修复：upload-artifact v4 不传隐藏目录（2026-12-01）
 
-����GitHub Actions �� `Portal / build` ����ʧ�ܣ�Լ 48 �룩��ͬһ����ˮ�ߵ� `Backend` ��
-`Frontend` ��ͨ����˵��������װ������������
+现象：GitHub Actions 的 `Portal / build` 连续失败（约 48 秒），同一次流水线的 `Backend` 与
+`Frontend` 均通过，说明依赖安装与网络正常。
 
-����`actions/upload-artifact@v4` �� 4.4 ��Ĭ�� `include-hidden-files: false`���� Nitro �Ĳ���Ŀ¼��
-`.output`���Ե㿪ͷ��������ʵ�ʳɹ������ϴ�����ɨ�����κ��ļ����ٵ���
-`if-no-files-found: error`��job ��Ȼ�졣
+根因：`actions/upload-artifact@v4` 自 4.4 起默认 `include-hidden-files: false`，而 Nitro 的产物目录是
+`.output`（以点开头）。构建实际成功，但上传步骤扫不到任何文件；再叠加
+`if-no-files-found: error`，job 必然红。
 
-�޸����Ż� job ���ϴ�������ʽ�� `include-hidden-files: true`��
+修复：门户 job 的上传步骤显式加 `include-hidden-files: true`。
 
-���ض��գ��ɾ�Ŀ¼���� node_modules��ִ�� `npm ci` �� `check-portal-i18n` �� `npm run build`��
-�� `CI=true` ��ȫ��ͨ����575 ������build 11.5 �룩���ų����ļ���������⡣
+本地对照：干净目录（无 node_modules）执行 `npm ci` → `check-portal-i18n` → `npm run build`，
+在 `CI=true` 下全部通过（575 个包，build 11.5 秒），排除锁文件与代码问题。
 
-## 86. ��� M4������ DM8 �ű������䣨δʵ����֤��2026-12-01��
+## 86. 多库 M4：达梦 DM8 脚本与适配（未实机验证，2026-12-01）
 
-������ `docs/14` ��17����ؼ�¼�� ��17.12����ɼ�¼�� `docs/13` ��12.57��
+方案见 `docs/14` §17，落地记录见 §17.12，完成记录见 `docs/13` §12.57。
 
-**Ϊʲô�Ƕ���ת����**
+**为什么是独立转换器**
 
-DM �� INSERT/���� VALUES��UPDATE JOIN��DELETE JOIN������/���С����Ͷ��� PG ��ͬ��
-Ӳ���� `convert-to-postgres.mjs` �������׹�������Ⱦ������ `convert-to-dm.mjs`��
-���á��־� / ȥע�� / ���㶺���з֡���˼·��������Զ�����
+DM 的 INSERT/多行 VALUES、UPDATE JOIN、DELETE JOIN、自增/序列、类型都与 PG 不同，
+硬塞进 `convert-to-postgres.mjs` 会让两套规则互相污染；新增 `convert-to-dm.mjs`，
+共用“分句 / 去注释 / 顶层逗号切分”的思路，规则各自独立。
 
-**DM �Ĺؼ���д**
+**DM 的关键改写**
 
-- ���� `VALUES` ���У�DM Ĭ�� Oracle ϰ�ߣ�����֤���� MySQL �� `(..),(..)`����
-- `INSERT IGNORE` ȥ�� IGNORE������ű���ȫ�¿�һ���԰�װ����
-- `UUID_SHORT()` �� `seq_lx_seed.NEXTVAL`��V1 �ű����������У�
-- `UPDATE �� JOIN` �� ����Ӳ�ѯ + `EXISTS`��
-- `DELETE a FROM t a JOIN ��` �� `DELETE �� WHERE ROWID IN (SELECT a.ROWID ��)`��
-- `MODIFY COLUMN` �� `MODIFY (col def)`��`DROP INDEX i ON t` �� `DROP INDEX i`��
-- ���ͣ�`datetime(3)`��`TIMESTAMP(3)`��`text`/`json`��`CLOB`��`tinyint`��`SMALLINT`��`IF`��`CASE WHEN`��`NOW(3)`��`CURRENT_TIMESTAMP`��
+- 多行 `VALUES` 拆单行（DM 默认 Oracle 习惯，不保证接受 MySQL 的 `(..),(..)`）；
+- `INSERT IGNORE` 去掉 IGNORE（整库脚本按全新库一次性安装）；
+- `UUID_SHORT()` → `seq_lx_seed.NEXTVAL`，V1 脚本顶部建序列；
+- `UPDATE … JOIN` → 相关子查询 + `EXISTS`；
+- `DELETE a FROM t a JOIN …` → `DELETE … WHERE ROWID IN (SELECT a.ROWID …)`；
+- `MODIFY COLUMN` → `MODIFY (col def)`；`DROP INDEX i ON t` → `DROP INDEX i`；
+- 类型：`datetime(3)`→`TIMESTAMP(3)`、`text`/`json`→`CLOB`、`tinyint`→`SMALLINT`、`IF`→`CASE WHEN`、`NOW(3)`→`CURRENT_TIMESTAMP`。
 
-**Flyway ����**
+**Flyway 限制**
 
-Flyway 7.15 Community �� database ����û�д��Σ������� ��Unsupported Database����
-���� `application-dm.yml` �ر� Flyway�������� `deploy/sql/lingxiao-1.4.0-dm.sql`��
+Flyway 7.15 Community 的 database 包里没有达梦，启动会 “Unsupported Database”。
+所以 `application-dm.yml` 关闭 Flyway，建表走 `deploy/sql/lingxiao-1.4.0-dm.sql`。
 
-**��֤��ȫ���� DM ������**
+**验证（全部非 DM 环境）**
 
-- ת����55 �ļ���66 �� / 84 ���� / 1340 INSERT / 1 ���У��� MySQL �����һ�£����������㡣
-- ������ / Լ�����������ظ���DM �� schema ����������
-- `mvn test` 393 �� / 67 �ࣨ+1 DM Ŀ¼��������jar �ں� DM ������ `application-dm.yml`��
-- MySQL 5.7 ���� + ��¼ + 6 ��ʾ������ + 5 ��ʾ������ͨ����
+- 转换：55 文件；66 表 / 84 索引 / 1340 INSERT / 1 序列，与 MySQL 侧计数一致；残留检查归零。
+- 索引名 / 约束名整库无重复（DM 是 schema 级命名）。
+- `mvn test` 393 项 / 67 类（+1 DM 目录用例）；jar 内含 DM 驱动与 `application-dm.yml`。
+- MySQL 5.7 启动 + 登录 + 6 条示例流程 + 5 张示例表单通过。
+
+## 87. 多库 M5：MySQL + PostgreSQL 交付收尾（2026-12-01）
+
+达梦暂停（`docs/14` §17.12），多库只收 MySQL + PostgreSQL。
+
+**改动**
+
+- 新增 `deploy/sql/init-db-postgresql.sql`：幂等建角色 `lingxiao`、建库 `lingxiao`（UTF8）、
+  授权 public schema；注释里写明连接串必须带 `stringtype=unspecified`。
+- `deploy/config/application-prod.yml`：datasource 的 driver / url 改为
+  `${DB_DRIVER:...}` / `${DB_URL:...}`，MySQL 默认值保持原样；新增 `lx.db.vendor: ${DB_VENDOR:}`。
+  这样切 PostgreSQL 只改环境变量，不用另建一份 prod 配置。
+- `deploy/README.md`：新增 4.1 PostgreSQL 初始化（环境变量示例），达梦小节标“暂停”。
+
+**验证**
+
+- `mvn test` 393 项 / 67 类全绿。
+- MySQL 5.7 启动 + 登录 + 6 条示例流程 + 5 张示例表单通过（prod 配置改动不影响默认库）。
+- PostgreSQL 没有重新起实例（M3 测完已删除），init 脚本只做语法审查。
+
+**没做**
+
+- CI 的 PostgreSQL service job：当前看不到 Actions 日志，先不加新的可能必红的 job。
+- 备份 / 恢复脚本：仍按路线图留在 P6。

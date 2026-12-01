@@ -27,6 +27,29 @@ npm run build    # 产物在 dist/
 - 生产托管：`dist` 放任意静态目录，`base` 是相对路径、路由用 hash，不需要 rewrite。
 - `/api` 由 Nginx 反代到后端，同域即可，不吃 Cookie。
 
+## 部署
+
+打包与 Nginx 示例在仓库 `deploy/` 里：
+
+```bash
+# 构建（CI 与本地一致）
+npm ci
+npm run build
+
+# 发布包：deploy/package.{sh,ps1} 会把 dist 复制成包内 mobile/
+bash deploy/package.sh 1.4.0
+
+# 服务器
+sudo cp -R release/lingxiao-1.4.0/mobile/. /opt/lingxiao/mobile/
+sudo cp /opt/lingxiao/nginx/lingxiao.conf /etc/nginx/conf.d/lingxiao.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+- Nginx 用独立的 `m.example.com`：`root /opt/lingxiao/mobile`，`try_files` 兜底，
+  `location /api/` 直接反代 `127.0.0.1:8080`；
+- 接口基址默认空（同源），需要走别的域名时构建前设 `VITE_API_BASE`；
+- 升级只覆盖 `mobile/` 目录，不动后端与门户。
+
 ## 页面
 
 | 路由 | 页面 | 说明 |

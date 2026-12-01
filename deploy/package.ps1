@@ -5,6 +5,7 @@
 #   mvn -DskipTests package
 #   cd lx-ui-admin; npm ci; npm run build
 #   cd lx-ui-portal; npm ci; npm run build     (portal -> .output)
+#   cd lx-ui-mobile; npm ci; npm run build     (mobile -> dist)
 #
 # Output:
 #   release\lingxiao-<version>\
@@ -23,6 +24,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $jar = Join-Path $repo 'lx-boot\target\lingxiao.jar'
 $dist = Join-Path $repo 'lx-ui-admin\dist'
 $portal = Join-Path $repo 'lx-ui-portal\.output'
+$mobile = Join-Path $repo 'lx-ui-mobile\dist'
 $releaseRoot = Join-Path $repo 'release'
 $appDir = Join-Path $releaseRoot "lingxiao-$Version"
 
@@ -34,6 +36,9 @@ if (-not (Test-Path (Join-Path $dist 'index.html'))) {
 }
 if (-not (Test-Path (Join-Path $portal 'server\index.mjs'))) {
     throw "portal output not found: $portal - run 'npm run build' in lx-ui-portal first"
+}
+if (-not (Test-Path (Join-Path $mobile 'index.html'))) {
+    throw "mobile dist not found: $mobile - run 'npm run build' in lx-ui-mobile first"
 }
 
 if (Test-Path $appDir) {
@@ -48,6 +53,7 @@ Copy-Item (Join-Path $PSScriptRoot 'sql') (Join-Path $appDir 'sql') -Recurse
 Copy-Item (Join-Path $PSScriptRoot 'README.md') (Join-Path $appDir 'README.md')
 Copy-Item $dist (Join-Path $appDir 'web') -Recurse
 Copy-Item $portal (Join-Path $appDir 'portal') -Recurse
+Copy-Item $mobile (Join-Path $appDir 'mobile') -Recurse
 
 $bin = Join-Path $appDir 'bin'
 New-Item -ItemType Directory -Force -Path $bin | Out-Null
@@ -69,6 +75,7 @@ Write-Host 'Next steps:'
 Write-Host '  1. Copy the folder to the server (Linux: /opt/lingxiao)'
 Write-Host '  2. Linux: chmod +x bin/*.sh && ./bin/start.sh'
 Write-Host '  3. Windows: powershell -ExecutionPolicy Bypass -File .\bin\start.ps1'
-Write-Host '  4. Nginx: copy nginx/lingxiao.conf and point root to /opt/lingxiao/web'
+Write-Host '  4. Nginx: copy nginx/lingxiao.conf and point admin root to /opt/lingxiao/web'
+Write-Host '     mobile root to /opt/lingxiao/mobile (m.example.com), also serves /api/'
 Write-Host '  5. Portal (Node 20+): ./bin/portal.sh start  (Linux) / .\bin\portal.ps1 start  (Windows)'
 Write-Host '     or systemd: sudo cp lingxiao-portal.service /etc/systemd/system/ && sudo systemctl enable --now lingxiao-portal'

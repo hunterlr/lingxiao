@@ -7139,3 +7139,36 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 - `vite build` 通过（产物 5.11 kB CSS + 122.20 kB JS）。
 
 **没做**：附件、消息推送、小程序发布；移动端仍用 Vue3 + Vite，不是 uni-app（原因见 `lx-ui-mobile/README.md`）。
+
+## 89. 移动端交付链路：打包、Nginx、部署说明（2026-12-01）
+
+移动端页面已完成，但发布包里没有它，Nginx 也没有对应 server。这一轮只补交付。
+
+**打包**
+
+- `package.ps1` / `package.sh` 新增 `$MOBILE` / `MOBILE`，与 portal 一样先校验
+  `dist/index.html`，缺失时报 “mobile dist not found … run npm run build in lx-ui-mobile first”；
+- 产物复制到包内 `mobile/`，与 `web/`、`portal/` 平级；
+- 两个脚本的 Next steps 都加了移动端 root 提示。
+
+**Nginx**
+
+- 新增第三个 server：`m.example.com`，`root /opt/lingxiao/mobile`；
+- hash 路由不需要 rewrite，`try_files $uri $uri/ /index.html` 只做兜底；
+- 静态资源按 Vite 的 hash 文件名长缓存；
+- `location /api/` 反代 `127.0.0.1:8080`：移动端默认同源请求，避免 CORS 与 Cookie 策略分叉；
+- 顶部布局说明、HTTPS 示例注释同步为三个站点。
+
+**文档**
+
+- `deploy/README.md`：包结构加 `mobile/`；构建步骤加移动端；Nginx 关键点改“三个 server”；
+  上线检查加移动端登录与四个标签；升级步骤补 `mobile/` 覆盖；达梦 4.3 仍在。
+- `lx-ui-mobile/README.md`：新增“部署”小节（构建、打包、服务器复制、Nginx、升级）。
+
+**验证**
+
+- `vite build`：dist/index.html + 2 个 assets。
+- `deploy/package.ps1 -Version 1.4.0`：包内 `mobile/index.html` 与 2 个 assets 存在，
+  zip 内同样能查到；临时移走 dist 后打包按预期报错，恢复后正常。
+- Nginx：3 个 server 块、括号配平；**没有 nginx -t**（本机未装 Nginx）。
+- `package.sh`：与 PowerShell 版对称修改，本机无可用 bash，**未实际执行**。

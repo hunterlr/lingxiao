@@ -1901,3 +1901,28 @@ C4 当时只做了“登录 / 待办 / 详情审批”，移动端不能发起�
 发起 → 两级同意 → 已办 → 详情 completed → 撤回 → canceled）；11 套既有脚本全绿；`vite build` 通过。
 
 **仍不做**：附件上传、消息推送、微信小程序发布、真机适配走查。
+
+### 12.60 移动端交付：打包、Nginx 与部署说明（✅ 完成，2026-12-01）
+
+移动端三页做完后，`lx-ui-mobile/dist` 还没有交付链路。这一刀只补部署，不改业务代码。
+
+| 项 | 内容 |
+|---|---|
+| 打包 | `deploy/package.ps1` / `package.sh` 要求 `lx-ui-mobile/dist/index.html` 存在，缺失直接报错；产物复制为包内 `mobile/` |
+| Nginx | `deploy/nginx/lingxiao.conf` 增加第三个 server：`m.example.com` → `/opt/lingxiao/mobile`，`try_files` 兜底，`/api/` 反代后端 |
+| 说明 | `deploy/README.md` 补包结构、构建步骤（移动端第 4 步）、Nginx 关键点、上线检查项、升级覆盖 `mobile/`；`lx-ui-mobile/README.md` 增加部署小节 |
+
+**为什么单独一个域名**：移动端直接请求同源 `/api/**`（`VITE_API_BASE` 默认为空），
+用 `m.example.com` 可以避免和后台/门户的 Cookie、缓存策略混在一起；同域反代也不需要 CORS。
+
+**验证**
+
+```text
+mobile build   vite build 通过（dist/index.html + 2 个 assets）
+package        deploy/package.ps1 -Version 1.4.0 通过；包内 mobile/index.html、2 个 assets，zip 内同样存在
+缺产物守卫     临时移走 dist 后打包报 “mobile dist not found”，恢复后正常
+Nginx 静态检查  3 个 server 块、括号配平；未执行 nginx -t（本机没有 Nginx）
+```
+
+**限制**：`package.sh` 只做了对称修改与人工审查，本机没有可用的 bash，未实际执行；
+Nginx 配置需在目标机 `nginx -t` 复核。

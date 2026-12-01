@@ -17,6 +17,7 @@ lingxiao-1.4.0/
 │  └─ application-prod.yml      # 生产配置（敏感项走环境变量）
 ├─ web/                         # 后台 dist（Nginx root）
 ├─ portal/                      # 门户 .output（node server/index.mjs）
+├─ mobile/                      # 移动端 H5 dist（Nginx root，hash 路由）
 ├─ bin/
 │  ├─ start.sh / stop.sh / restart.sh / status.sh      # 后端 Linux
 │  ├─ portal.sh                                        # 门户 Linux：start|stop|restart|status
@@ -25,7 +26,7 @@ lingxiao-1.4.0/
 ├─ lingxiao.service             # 后端 systemd 单元示例
 ├─ lingxiao-portal.service      # 门户 systemd 单元示例
 ├─ nginx/
-│  └─ lingxiao.conf             # Nginx 示例（后台 + 门户两个 server）
+│  └─ lingxiao.conf             # Nginx 示例（后台 + 门户 + 移动端三个 server）
 ├─ sql/
 │  ├─ init-db.sql               # 建库 / 建账号 / 授权
 │  ├─ lingxiao-1.4.0.sql        # MySQL 快照（99 张表 + 初始数据，可选导入）
@@ -71,7 +72,13 @@ npm ci
 npm run build
 # 产物：lx-ui-portal/.output
 
-# 4) 组装发布包
+# 4) 移动端 H5（可选，但打包脚本要求它存在）
+cd ../lx-ui-mobile
+npm ci
+npm run build
+# 产物：lx-ui-mobile/dist
+
+# 5) 组装发布包
 cd ..
 bash deploy/package.sh 1.4.0        # Linux
 # 或
@@ -334,13 +341,17 @@ sudo systemctl reload nginx
 
 关键点：
 
-- 示例里有**两个** `server`：`admin.example.com` 指向 `web/`（后台静态），
-  `www.example.com` 全部反代到门户 `127.0.0.1:3000`；
+- 示例里有**三个** `server`：`admin.example.com` 指向 `web/`（后台静态），
+  `www.example.com` 全部反代到门户 `127.0.0.1:3000`，
+  `m.example.com` 指向 `mobile/`（移动端 H5 静态）；
 - 后台 `root` 指向 `/opt/lingxiao/web`（前端 dist）；
 - 后台 `location /` 使用 `try_files ... /index.html` 支持 Vue Router history 模式；
 - 后台 `location /api/` 反代到 `127.0.0.1:8080`，保留 `/api` 前缀；
 - 门户整站交给 Node：HTML 由 SSR 输出，`/api/**` 由门户的 Nitro 代理再转后端，
   所以门户的 server 块里不需要 `root`；
+- 移动端是纯静态（Vue3 + Vite），`root` 指向 `/opt/lingxiao/mobile`；
+  路由用 hash（`#/todo`），`try_files` 只是兜底；它直接请求同源 `/api/**`，
+  所以 `m.example.com` 的 server 块里也有一段 `/api/` 反代，不需要配 CORS；
 - `client_max_body_size 20m` 与后端 `spring.servlet.multipart.max-request-size` 对齐；
 - 生产只开放 80/443，8080 与 3000 都不要暴露到公网；
 - 上线前加 TLS（certbot / 云厂商证书），并把 HTTP 301 到 HTTPS。
@@ -363,6 +374,8 @@ sudo systemctl reload nginx
 - [ ] 门户进程已启动（`portal.sh status`），首页、栏目、文章详情、`/robots.txt`、`/sitemap.xml` 均为 200。
 - [ ] 门户里 `/api/portal/cms/sites/{siteKey}` 返回站点而不是 502（说明 `NUXT_BACKEND_BASE` 与 `siteKey` 都对）。
 - [ ] `NUXT_PUBLIC_SITE_URL` 是公网域名，页面 `canonical` 与小程序的分享链接一致。
+- [ ] 移动端 `m.example.com` 能打开登录页；登录后待办、发起、我发起、已办四个标签都正常；
+      `/api/` 反代生效（登录不报 CORS / 404）。
 - [ ] 日志目录、上传目录有写权限，磁盘剩余空间足够。
 - [ ] MySQL 已配置定期备份；`data/upload` 与数据库一起备份。
 - [ ] 防火墙只开放 22 / 80 / 443。
@@ -377,6 +390,7 @@ sudo systemctl reload nginx
 sudo systemctl stop lingxiao lingxiao-portal
 sudo cp lingxiao-1.0.1.jar /opt/lingxiao/lingxiao.jar
 sudo cp -R lingxiao-1.0.1/web/. /opt/lingxiao/web/
+sudo cp -R lingxiao-1.0.1/mobile/. /opt/lingxiao/mobile/
 sudo mv /opt/lingxiao/portal /opt/lingxiao/portal.bak-$(date +%F)
 sudo cp -R lingxiao-1.0.1/portal /opt/lingxiao/portal
 sudo systemctl start lingxiao lingxiao-portal

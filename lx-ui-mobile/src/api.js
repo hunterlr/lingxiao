@@ -124,3 +124,37 @@ export function getInstance(processInstanceId) {
 export function getInstanceForm(processInstanceId) {
   return request(`/api/admin/workflow/instance/${processInstanceId}/form`)
 }
+
+/* ==================== 发起 / 我发起的 ==================== */
+
+export function listStartable() {
+  return request('/api/admin/workflow/instance/startable')
+}
+
+export function getStartForm(processKey) {
+  return request('/api/admin/workflow/instance/form', { params: { processKey } })
+}
+
+export function startProcess(payload) {
+  return request('/api/admin/workflow/instance/start', { method: 'POST', body: payload })
+}
+
+export function listMine(params) {
+  return request('/api/admin/workflow/instance/mine', { params })
+}
+
+export function withdrawInstance(processInstanceId) {
+  return request(`/api/admin/workflow/instance/${processInstanceId}/withdraw`, { method: 'PUT' })
+}
+
+/* ==================== 已办 ==================== */
+
+export function listDone(params) {
+  return request('/api/admin/workflow/task/done', { params })
+}
+
+/* ==================== 审批人搜索 ==================== */
+
+export function searchWorkflowUsers(keyword) {
+  return request('/api/admin/workflow/identity/users', { params: { keyword, limit: 20 } })
+}

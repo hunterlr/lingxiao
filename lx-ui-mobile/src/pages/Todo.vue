@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page with-tabbar">
     <div class="navbar">
       我的待办
       <span class="nav-right" @click="logout">退出</span>
@@ -40,6 +40,7 @@
       <div v-if="rows.length" style="height: 8px"></div>
     </div>
 
+    <MobileTabbar active="todo" />
     <div v-if="toast" class="toast">{{ toast }}</div>
   </div>
 </template>
@@ -47,6 +48,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import MobileTabbar from '../components/MobileTabbar.vue'
 import { clearSession, getUser, listTodo } from '../api'
 
 /**

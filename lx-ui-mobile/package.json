@@ -2,7 +2,7 @@
   "name": "lx-ui-mobile",
   "version": "1.4.0-SNAPSHOT",
   "private": true,
-  "description": "凌霄移动端 H5：登录 / 待办 / 详情与审批（只调 /api/admin/workflow/**）",
+  "description": "凌霄移动端 H5：登录 / 待办 / 发起 / 我发起 / 已办 / 详情与审批（只调 /api/admin/workflow/**）",
   "type": "module",
   "scripts": {
     "dev": "vite",

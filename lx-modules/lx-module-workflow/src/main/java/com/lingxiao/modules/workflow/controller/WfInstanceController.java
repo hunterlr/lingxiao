@@ -9,7 +9,9 @@ import com.lingxiao.common.security.util.LoginHelper;
 import com.lingxiao.modules.workflow.dto.InstanceDetailVO;
 import com.lingxiao.modules.workflow.dto.InstanceFormVO;
 import com.lingxiao.modules.workflow.dto.InstanceVO;
+import com.lingxiao.modules.workflow.dto.ProcessDefVO;
 import com.lingxiao.modules.workflow.dto.StartProcessRequest;
+import com.lingxiao.modules.workflow.service.WfProcessService;
 import com.lingxiao.modules.workflow.service.WfRuntimeService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.validation.Valid;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -35,6 +38,15 @@ import java.util.Map;
 public class WfInstanceController {
 
     private final WfRuntimeService runtimeService;
+
+    private final WfProcessService processService;
+
+    /** 发起页用：只列启用中的流程（普通员工也能拿，门禁是 instance:start）。 */
+    @RequiresPermission("platform:workflow:instance:start")
+    @GetMapping("/startable")
+    public R<List<ProcessDefVO>> startable() {
+        return R.ok(processService.listStartable());
+    }
 
     @RequiresPermission("platform:workflow:instance:start")
     @Log(title = "发起流程", businessType = BusinessType.INSERT)

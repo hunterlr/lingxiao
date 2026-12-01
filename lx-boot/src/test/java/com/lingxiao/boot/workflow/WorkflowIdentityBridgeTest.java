@@ -1,5 +1,6 @@
 package com.lingxiao.boot.workflow;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lingxiao.modules.system.entity.SysDept;
 import com.lingxiao.modules.system.entity.SysDeptClosure;
 import com.lingxiao.modules.system.entity.SysRole;
@@ -9,6 +10,7 @@ import com.lingxiao.modules.system.mapper.SysDeptMapper;
 import com.lingxiao.modules.system.mapper.SysRoleMapper;
 import com.lingxiao.modules.system.mapper.SysUserMapper;
 import com.lingxiao.modules.system.mapper.SysUserRoleMapper;
+import com.lingxiao.modules.workflow.dto.WorkflowUserVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -102,5 +105,28 @@ class WorkflowIdentityBridgeTest {
 
         assertEquals("admin", bridge.displayNameOf(1L));
         assertEquals(null, bridge.displayNameOf(99L));
+    }
+
+    @Test
+    void searchUsersReturnsLightweightOptions() {
+        SysUser user = new SysUser();
+        user.setUserId(1L);
+        user.setUsername("admin");
+        user.setNickname("管理员");
+        user.setDeptId(5L);
+        Page<SysUser> page = new Page<>(1, 20);
+        page.setRecords(Collections.singletonList(user));
+        when(userMapper.selectPage(any(), any())).thenReturn(page);
+        SysDept dept = new SysDept();
+        dept.setDeptName("凌霄科技");
+        when(deptMapper.selectById(5L)).thenReturn(dept);
+
+        List<WorkflowUserVO> options = bridge.searchUsers("adm", 20);
+
+        assertEquals(1, options.size());
+        assertEquals("1", options.get(0).getUserId());
+        assertEquals("admin", options.get(0).getUsername());
+        assertEquals("管理员", options.get(0).getNickname());
+        assertEquals("凌霄科技", options.get(0).getDeptName());
     }
 }

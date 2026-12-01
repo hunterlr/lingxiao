@@ -8,7 +8,10 @@ import com.lingxiao.modules.system.mapper.SysDeptMapper;
 import com.lingxiao.modules.system.mapper.SysRoleMapper;
 import com.lingxiao.modules.system.mapper.SysUserMapper;
 import com.lingxiao.modules.system.mapper.SysUserRoleMapper;
+import com.lingxiao.modules.workflow.dto.WorkflowUserVO;
 import com.lingxiao.modules.workflow.spi.WorkflowIdentityProvider;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -95,5 +98,33 @@ public class WorkflowIdentityBridge implements WorkflowIdentityProvider {
             return null;
         }
         return user.getNickname() == null ? user.getUsername() : user.getNickname();
+    }
+
+    @Override
+    public List<WorkflowUserVO> searchUsers(String keyword, int limit) {
+        int size = Math.min(Math.max(limit, 1), 20);
+        String text = keyword == null ? "" : keyword.trim();
+        LambdaQueryWrapper<SysUser> wrapper = new LambdaQueryWrapper<SysUser>()
+                .eq(SysUser::getStatus, "0")
+                .eq(SysUser::getDelFlag, "0")
+                .and(!text.isEmpty(), w -> w.like(SysUser::getUsername, text)
+                        .or().like(SysUser::getNickname, text))
+                .orderByAsc(SysUser::getUserId);
+        List<SysUser> users = userMapper.selectPage(new Page<>(1, size), wrapper).getRecords();
+        List<WorkflowUserVO> options = new ArrayList<>();
+        for (SysUser user : users) {
+            WorkflowUserVO vo = new WorkflowUserVO();
+            vo.setUserId(String.valueOf(user.getUserId()));
+            vo.setUsername(user.getUsername());
+            vo.setNickname(user.getNickname());
+            if (user.getDeptId() != null) {
+                SysDept dept = deptMapper.selectById(user.getDeptId());
+                if (dept != null) {
+                    vo.setDeptName(dept.getDeptName());
+                }
+            }
+            options.add(vo);
+        }
+        return options;
     }
 }

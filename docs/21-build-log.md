@@ -7105,3 +7105,37 @@ Flyway 7.15 Community 的 database 包里没有达梦，启动会 “Unsupported
 
 - CI 的 PostgreSQL service job：当前看不到 Actions 日志，先不加新的可能必红的 job。
 - 备份 / 恢复脚本：仍按路线图留在 P6。
+
+## 88. 工作流移动端补齐：发起 / 我发起的 / 已办（2026-12-01）
+
+C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不到自己发起与已办的单子。
+
+**后端（尽量不为移动端造新业务接口）**
+
+- `WfProcessService.listStartable()`：只查 `status='0'` 且未删除的流程定义；顺手把 `page` 里的
+  VO 映射抽成 `toVOs`，两处共用。
+- `GET /api/admin/workflow/instance/startable`：门禁 `platform:workflow:instance:start`。
+  原来的 `/process/list` 要 `process:list`（管理权限），普通员工不该有，所以单开这个只读接口。
+- `WorkflowIdentityProvider` 增加 `searchUsers(keyword, limit)`；实现在 `lx-boot` 的身份桥，
+  只查启用、未删除用户，返回 id（字符串）/ 账号 / 昵称 / 部门名，最多 20 条。
+- `GET /api/admin/workflow/identity/users`：同样用 `instance:start` 做门禁，避免把系统用户列表
+  权限下放给普通员工。
+- 单测：身份桥补一条 `searchUsers` 映射用例。
+
+**移动端**
+
+- 新增 `#/start`（选流程 + 动态表单 + 审批人搜索 + 提交）、`#/mine`（状态与撤回）、`#/done`。
+- 底部四标签抽成 `MobileTabbar.vue`；详情页带 `from=mine|done`，返回时回到对应标签。
+- 表单渲染覆盖 9 种字段；`user` 多选存数组、单选存字符串，提交时同时维护 `assigneeNames`，
+  详情页才显示姓名。
+- 数字字段提交前转 Number，开关转 Boolean；必填只做前端预检，最终以服务端校验为准。
+
+**验证**
+
+- `mobile-more-check.mjs` **26/26**：未登录 1002 → 可发起 6 条 → 请假表单 4 字段 → 用户搜索 →
+  发起 → 两级同意 → 已办含意见 → 详情 completed → 再发起并撤回 → canceled。
+- 11 套既有脚本全绿：workflow 23 / form 23 / sign 28 / cms-audit 25 / candidate 19 /
+  return 18 / opinion 15 / mobile-flow 11 / message 19 / urge 13 / delegate 17。
+- `vite build` 通过（产物 5.11 kB CSS + 122.20 kB JS）。
+
+**没做**：附件、消息推送、小程序发布；移动端仍用 Vue3 + Vite，不是 uni-app（原因见 `lx-ui-mobile/README.md`）。

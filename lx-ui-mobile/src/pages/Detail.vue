@@ -125,6 +125,8 @@ const router = useRouter()
 const processInstanceId = route.params.processInstanceId
 const taskId = route.query.taskId || ''
 const claimed = route.query.claimed !== '0'
+/** 从哪个列表进来的，返回时回到对应标签页（待办 / 我发起 / 已办） */
+const from = ['mine', 'done'].includes(route.query.from) ? route.query.from : 'todo'
 
 const loading = ref(true)
 const busy = ref(false)
@@ -228,7 +230,7 @@ async function act(kind) {
 }
 
 function goBack() {
-  router.replace('/todo')
+  router.replace('/' + from)
 }
 
 onMounted(load)

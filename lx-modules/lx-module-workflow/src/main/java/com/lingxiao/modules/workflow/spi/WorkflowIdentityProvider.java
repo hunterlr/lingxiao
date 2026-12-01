@@ -1,5 +1,7 @@
 package com.lingxiao.modules.workflow.spi;
 
+import com.lingxiao.modules.workflow.dto.WorkflowUserVO;
+
 import java.util.List;
 
 /**
@@ -22,4 +24,12 @@ public interface WorkflowIdentityProvider {
 
     /** 用户显示名，取不到返回 null。 */
     String displayNameOf(Long userId);
+
+    /**
+     * 发起流程时按账号 / 昵称搜索用户（只返回启用且未删除的）。
+     *
+     * @param keyword 关键字，可空表示取前 N 个
+     * @param limit   上限，实现方需自行裁剪（建议 20 以内）
+     */
+    List<WorkflowUserVO> searchUsers(String keyword, int limit);
 }

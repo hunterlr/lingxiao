@@ -27,6 +27,7 @@ import org.springframework.util.StringUtils;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -89,17 +90,30 @@ public class WfProcessService {
                 .orderByDesc(WfProcessDef::getCreateTime);
         Page<WfProcessDef> result = defMapper.selectPage(page, wrapper);
 
+        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), toVOs(result.getRecords()));
+    }
+
+    /** 发起页：只列启用中的流程，按分类与名称排序。 */
+    public List<ProcessDefVO> listStartable() {
+        List<WfProcessDef> defs = defMapper.selectList(new LambdaQueryWrapper<WfProcessDef>()
+                .eq(WfProcessDef::getDelFlag, "0")
+                .eq(WfProcessDef::getStatus, "0")
+                .orderByAsc(WfProcessDef::getCategoryKey)
+                .orderByAsc(WfProcessDef::getName));
+        return toVOs(defs);
+    }
+
+    private List<ProcessDefVO> toVOs(List<WfProcessDef> defs) {
         Map<String, String> categoryNames = categoryMapper.selectList(
                         new LambdaQueryWrapper<WfCategory>().eq(WfCategory::getDelFlag, "0"))
                 .stream()
                 .collect(Collectors.toMap(WfCategory::getCategoryKey, WfCategory::getName, (a, b) -> a));
-
         Map<String, String> formNames = formMapper.selectList(new LambdaQueryWrapper<WfForm>()
                         .eq(WfForm::getDelFlag, "0"))
                 .stream()
                 .collect(Collectors.toMap(WfForm::getFormKey, WfForm::getName, (a, b) -> a));
-
-        List<ProcessDefVO> rows = result.getRecords().stream().map(def -> {
+        List<ProcessDefVO> rows = new ArrayList<>();
+        for (WfProcessDef def : defs) {
             ProcessDefVO vo = new ProcessDefVO();
             vo.setDefId(def.getDefId());
             vo.setProcessKey(def.getProcessKey());
@@ -114,9 +128,9 @@ public class WfProcessService {
             vo.setRemark(def.getRemark());
             vo.setRunningCount(engine.countRunning(def.getProcessKey()));
             vo.setCreateTime(def.getCreateTime());
-            return vo;
-        }).collect(Collectors.toList());
-        return PageResult.of(result.getTotal(), result.getCurrent(), result.getSize(), rows);
+            rows.add(vo);
+        }
+        return rows;
     }
 
     public List<WfCategory> categories() {

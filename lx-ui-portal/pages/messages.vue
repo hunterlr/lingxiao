@@ -33,7 +33,7 @@
         <div class="message-item-foot">
           <NuxtLink
             v-if="item.bizType === 'article' && item.bizId"
-            :to="`/article/${item.bizId}`"
+            :to="langPath(`/article/${item.bizId}`)"
             class="message-action"
           >
             {{ t('messages.viewArticle') }}
@@ -73,7 +73,7 @@ import { MemberApiError, memberErrorMessage } from '~/composables/useMemberAuth'
  */
 
 const route = useRoute()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 const { isLoggedIn, ensureProfile, unreadCount, fetchMessages, markMessageRead, markAllMessagesRead } =
   useMemberAuth()
 

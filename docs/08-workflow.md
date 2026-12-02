@@ -1435,3 +1435,33 @@ vite build             通过；check-i18n-keys 1725 键 missing=none
 - 候选任务不参与委托（没有 assignee，没有“代谁”）。
 - 没有“委托到期提醒”，也没有委托历史版本。
 - 同一委托人同一时段只允许一条启用规则（保存时按时间重叠拒绝）。
+
+## 17. 流程设计器（bpmn-js，2026-12-03）
+
+**位置**：后台「工作流 → 流程定义」工具栏「可视化设计」或行内「设计」，打开全屏弹窗 `components/WorkflowDesigner.vue`。没有做成独立路由，避免再占一个菜单和一套按钮权限。
+
+**能力**
+
+- 新建：从开始事件起步，拖拽用户任务、网关、结束事件；
+- 编辑：按 `defId` 回显部署里的 BPMN 原文；
+- 节点属性：名称、`flowable:assignee`、`flowable:candidateGroups`、`flowable:formKey`；
+- 下载 XML；保存并部署（同一 `processKey` 重新部署，版本由引擎 +1）。
+
+**接口**
+
+| 方法 | 路径 | 权限 |
+|---|---|---|
+| GET | `/api/admin/workflow/process/{defId}/xml` | `platform:workflow:process:list` |
+| POST | `/api/admin/workflow/process/import`（复用） | `platform:workflow:process:import` |
+
+**关键实现**：bpmn-js 默认不认识 `flowable` 命名空间；直接 `modeling.updateProperties(el, { 'flowable:assignee': x })` 导出时属性会被丢掉，部署后节点没有办理人。因此在组件里内置了一份最小 moddle 描述符：
+
+- `flowable:UserTask` 扩展 `assignee` / `candidateGroups` / `candidateUsers` / `formKey`；
+- `flowable:Process` 扩展 `candidateStarterGroups`。
+
+导出时 `xmlns:flowable` 也会自动补上。已用 `bpmn-moddle` 做 fromXML → toXML 往返验证。
+
+**边界**
+
+- 没有引入 properties panel；会签集合、完成比例、网关条件等高级属性仍需下载 XML 手改后上传。
+- 不校验孤立节点、死循环；保存只保证 BPMN 能被引擎部署。

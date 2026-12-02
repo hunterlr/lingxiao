@@ -13,7 +13,7 @@ const props = defineProps<{
   extraQuery?: Record<string, string | number | undefined | null>
 }>()
 
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 const totalCount = computed(() => Math.max(0, Number(props.total) || 0))
 const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / Math.max(1, props.pageSize))))
@@ -45,7 +45,7 @@ function linkFor(page: number) {
     if (value !== undefined && value !== null && value !== '') query[key] = String(value)
   }
   if (page > 1) query.page = String(page)
-  return { path: props.basePath, query }
+  return langPath({ path: props.basePath, query })
 }
 </script>
 

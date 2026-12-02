@@ -6,7 +6,7 @@ definePageMeta({
 const route = useRoute()
 const api = usePortalApi()
 const config = useRuntimeConfig()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 const categoryKey = String(route.params.key || '')
 const page = Math.max(1, Number(route.query.page) || 1)
@@ -42,10 +42,10 @@ useSeoMeta({
 <template>
   <div class="list-page">
     <nav class="breadcrumb" :aria-label="t('common.breadcrumb')">
-      <NuxtLink to="/">{{ t('common.home') }}</NuxtLink>
+      <NuxtLink :to="langPath('/')">{{ t('common.home') }}</NuxtLink>
       <template v-for="item in trail" :key="item.categoryId">
         <span class="breadcrumb-sep" aria-hidden="true">/</span>
-        <NuxtLink :to="`/category/${item.categoryKey}`">{{ item.categoryName }}</NuxtLink>
+        <NuxtLink :to="langPath(`/category/${item.categoryKey}`)">{{ item.categoryName }}</NuxtLink>
       </template>
     </nav>
 

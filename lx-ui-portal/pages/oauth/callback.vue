@@ -17,8 +17,8 @@
       <p v-else class="panel-description">{{ t('callback.pendingHint') }}</p>
 
       <div v-if="errorMessage" class="form-actions">
-        <NuxtLink class="button" :to="loginTarget">{{ t('callback.backLogin') }}</NuxtLink>
-        <NuxtLink class="button ghost" to="/">{{ t('callback.backHome') }}</NuxtLink>
+        <NuxtLink class="button" :to="langPath(loginTarget)">{{ t('callback.backLogin') }}</NuxtLink>
+        <NuxtLink class="button ghost" :to="langPath('/')">{{ t('callback.backHome') }}</NuxtLink>
       </div>
     </section>
   </div>
@@ -35,7 +35,7 @@ import { memberErrorMessage } from '~/composables/useMemberAuth'
  * 避免 SSR 与 hydration 重复消费 ticket。</p>
  */
 const route = useRoute()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 const { exchangeOAuthTicket, oauthErrorText } = useMemberAuth()
 
 const errorMessage = ref('')

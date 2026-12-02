@@ -73,6 +73,7 @@ LingXiao is a **modular monolith** foundation for back-office systems. It is not
 - Member registration / sign-in / password reset / profile / favorites / likes / comments; the token lives in a cookie, never in the URL
 - `/api/**` is proxied same-origin by Nitro, so the browser never talks to the backend directly and deployment only changes environment variables
 - Chinese and English UI with a header switch; copy keys can be published from the admin i18n workbench
+- English pages keep the `/en` prefix in every internal link; switching language stays on the current page, and unpublished content translations fall back to the source
 
 **Membership (v1.2 module)**
 
@@ -100,6 +101,7 @@ LingXiao is a **modular monolith** foundation for back-office systems. It is not
 
 - Standalone `lx-module-workflow` on Flowable 6.8 with hand-built configuration: disabling the module means no engine, no `ACT_*` tables, endpoints 404
 - Process definitions: deploy BPMN, enable/disable, delete; a built-in two-step approval process is deployed on first enable
+- Visual designer (bpmn-js): create on a canvas or edit a deployed process, element properties (assignee variable / candidate groups / form), download XML, save and deploy
 - Dynamic forms: list-based field editor (9 field types), edit and publish separated, published snapshot; instances freeze their own form snapshot
 - My tasks / completed / submitted (with timeline); approve, reject (ends the instance), withdraw before the next task is handled
 - Multi-approver: countersign (ratio-based) and or-sign (first responder wins); exclusive gateways for amount-based branches

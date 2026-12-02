@@ -212,6 +212,37 @@ export function usePortalI18n() {
   }
 
   /**
+   * 给站内链接补上当前语言的寻址信息。
+   *
+   * <p>{@code path} 模式补前缀（{@code /en/...}），默认语言且未强制带前缀时不补；
+   * {@code query} 模式补 {@code ?lang=}；{@code cookie} 模式原样返回。
+   * 页面里的站内链接必须走这里，否则从英文页点进去会掉回默认语言。</p>
+   */
+  function langPath(path: string | { path: string; query?: Record<string, unknown> }): string | Record<string, unknown> {
+    if (typeof path !== 'string') {
+      return { ...path, path: langPath(path.path) as string }
+    }
+    const raw = String(path || '/')
+    const match = raw.match(/^([^?#]*)(.*)$/)
+    const clean = match && match[1] ? match[1] : '/'
+    const tail = match ? match[2] || '' : ''
+    const mode = config.value.mode
+
+    if (mode === 'path') {
+      const isDefault = lang.value === config.value.defaultLang
+      if (isDefault && !config.value.defaultLangInPath) return clean + tail
+      const prefix = `/${urlCodeOf(lang.value)}`
+      return (clean === '/' ? prefix : prefix + clean) + tail
+    }
+    if (mode === 'query') {
+      if (lang.value === config.value.defaultLang) return clean + tail
+      const separator = clean.includes('?') || tail.includes('?') ? '&' : '?'
+      return `${clean}${tail}${separator}lang=${urlCodeOf(lang.value)}`
+    }
+    return clean + tail
+  }
+
+  /**
    * 切换语言。
    *
    * <p>path / query 模式直接跳转到目标地址（保留当前页）；cookie 模式写 Cookie
@@ -235,6 +266,7 @@ export function usePortalI18n() {
     loadConfig,
     applyLangFromUrl,
     loadPack,
-    setLang
+    setLang,
+    langPath
   }
 }

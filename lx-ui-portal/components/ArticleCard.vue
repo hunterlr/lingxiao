@@ -6,9 +6,9 @@ const props = defineProps<{
   featured?: boolean
 }>()
 
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
-const to = computed(() => `/article/${props.article.articleId}`)
+const to = computed(() => langPath(`/article/${props.article.articleId}`))
 const cover = computed(() => mediaUrl(props.article.cover, 'medium'))
 const initial = computed(() => props.article.title?.trim().slice(0, 1) || 'A')
 </script>

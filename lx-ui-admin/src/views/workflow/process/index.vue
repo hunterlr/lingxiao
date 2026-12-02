@@ -28,6 +28,9 @@
           <span class="text-secondary">{{ t('page.workflow.process.hint') }}</span>
         </div>
         <div class="toolbar-right">
+          <el-button v-hasPerm="'platform:workflow:process:import'" :icon="EditPen" @click="openDesigner(null)">
+            {{ t('page.workflow.designer.open') }}
+          </el-button>
           <el-button v-hasPerm="'platform:workflow:process:import'" type="primary" :icon="Upload" @click="openImport">
             {{ t('page.workflow.process.import') }}
           </el-button>
@@ -60,8 +63,16 @@
           </template>
         </el-table-column>
         <el-table-column prop="createTime" :label="t('common.createTime')" width="170" />
-        <el-table-column :label="t('common.operation')" width="120" fixed="right">
+        <el-table-column :label="t('common.operation')" width="180" fixed="right">
           <template #default="{ row }">
+            <el-button
+              v-hasPerm="'platform:workflow:process:import'"
+              link
+              type="primary"
+              @click="openDesigner(row.defId)"
+            >
+              {{ t('page.workflow.designer.edit') }}
+            </el-button>
             <el-button
               v-hasPerm="'platform:workflow:process:remove'"
               link
@@ -132,6 +143,8 @@
         </div>
       </template>
     </el-dialog>
+
+    <WorkflowDesigner v-model="designerVisible" :def-id="designerDefId" @saved="loadList" />
   </div>
 </template>
 
@@ -139,7 +152,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Refresh, Search, Upload } from '@element-plus/icons-vue'
+import { EditPen, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import {
   changeProcessStatus,
   importProcess,
@@ -149,6 +162,7 @@ import {
   removeProcess
 } from '@/api/workflow'
 import { useAuthStore } from '@/store/auth'
+import WorkflowDesigner from '@/components/WorkflowDesigner.vue'
 
 /**
  * 流程定义：上传 BPMN 部署、启停、删除。
@@ -157,6 +171,14 @@ import { useAuthStore } from '@/store/auth'
  * 已运行的实例不受影响——这两条后端也会再校验。</p>
  */
 const { t } = useI18n()
+
+const designerVisible = ref(false)
+const designerDefId = ref(null)
+
+function openDesigner(defId) {
+  designerDefId.value = defId || null
+  designerVisible.value = true
+}
 const auth = useAuthStore()
 const can = (perm) => auth.hasPermission(perm)
 

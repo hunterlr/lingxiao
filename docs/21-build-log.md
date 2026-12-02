@@ -7214,3 +7214,34 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 **验证**：`mvn clean package -DskipTests` 重建后启动 50 秒，日志 0 条 ERROR；`/api/admin/app/profile`、`/api/admin/auth/captcha`、后台 5173、门户 3100（含 `/en/`）、移动端 3200 全部 200；门户首页能取到站点与文章数据。
 
 **顺手记一个构建坑**：只改子模块时，`mvn package` 会对 `lx-boot` 打印 `Archive ... is uptodate` 并跳过 `maven-jar-plugin`，导致 `lingxiao.jar` 不更新（时间戳还是旧的），但 `spring-boot:repackage` 仍打印 “Replacing main artifact”。必须 `mvn clean package` 才能拿到新 jar。
+
+## 92. 门户语言前缀链接与流程设计器（2026-12-03）
+
+**背景**：门户默认语言与英文页面上，站内链接都写成不带的绝对路径（`/article/{id}`、`/category/{key}`），从 `/en/` 点任何内容都会掉回中文；同时后台没有 BPMN 画布，只能上传文件。
+
+**一、门户：`langPath()`**
+
+- `usePortalI18n` 新增 `langPath(path)`：
+  - `path` 模式：补 `/{lang}` 前缀；默认语言且 `defaultLangInPath=false` 时不补；
+  - `query` 模式：补 `?lang=`（与已有查询串合并）；
+  - `cookie` 模式：原样返回。
+- 改造点：`ArticleCard`、`template/Detail*`、`template/List*`、`PortalPager`、`layouts/default`（品牌、导航、搜索）、`pages/index`、`category`、`tag`、`article`、`page`、`account`、`messages`、`oauth/callback`。
+- 同时修正面包屑与页脚 `to="/"`。
+
+**验证**（本机 SSR 实测）：
+
+- `/` 只出中文标题，`/en/` 只出英文标题；
+- 文章详情 `/article/{id}` 只出中文正文，`/en/article/{id}` 只出英文正文；
+- `/en/` 列表链接为 `/en/article/...`；`<html lang>` 分别为 `zh-CN` / `en-US`。
+
+**二、工作流：bpmn-js 设计器**
+
+- 后端：`WorkflowEngine.bpmnXml()` → `WfProcessService.bpmnXml(defId)` → `GET /api/admin/workflow/process/{defId}/xml`（权限 `process:list`）。
+- 前端：`components/WorkflowDesigner.vue` 全屏弹窗，流程定义页工具栏「可视化设计」与行内「设计」打开；节点属性写 `flowable:assignee` / `candidateGroups` / `formKey`；保存走既有 `/process/import`，版本自动 +1。
+- 验证：`GET .../xml` 返回 815 字节；用设计器同款 XML 导入得到新流程 v1；再读回仍含 `flowable:assignee="${approver}"`；删除清理成功；后台 `vite build` 通过（bpmn 字体已打包）。
+
+**踩坑**
+
+- bpmn-js 不认识 `flowable` 命名空间，必须自带 moddle 描述符，否则导出会静默丢属性。用 `bpmn-moddle` 做了 fromXML/toXML 往返验证。
+- 改 `processKey` 要更新 `bpmn:Process` 元素本身，而不是 canvas 根节点（根节点是 `bpmn:Definitions`）。
+- 后端重建仍要 `clean package`：java 运行时会锁住 `lingxiao.jar`，`mvn clean` 失败先停进程。

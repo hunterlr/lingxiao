@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const api = usePortalApi()
 const config = useRuntimeConfig()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 const { data: site } = await useAsyncData('portal-site', api.fetchSite)
 const { data: categories } = await useAsyncData('portal-categories', api.fetchCategories)
@@ -57,13 +57,13 @@ useSeoMeta({
       <div class="hero-copy">
         <p class="eyebrow">{{ t('home.latest') }}</p>
         <h1 class="hero-title">
-          <NuxtLink :to="`/article/${hero.articleId}`">{{ hero.title }}</NuxtLink>
+          <NuxtLink :to="langPath(`/article/${hero.articleId}`)">{{ hero.title }}</NuxtLink>
         </h1>
         <p v-if="hero.summary" class="hero-summary">{{ hero.summary }}</p>
         <p class="hero-meta">
           <NuxtLink
             v-if="hero.categoryKey"
-            :to="`/category/${hero.categoryKey}`"
+            :to="langPath(`/category/${hero.categoryKey}`)"
             class="meta-link"
           >
             {{ hero.categoryName }}
@@ -71,10 +71,10 @@ useSeoMeta({
           <time v-if="hero.publishTime" :datetime="hero.publishTime">{{ formatDate(hero.publishTime) }}</time>
           <span v-if="hero.viewCount != null">{{ t('common.readCount', { count: formatCount(hero.viewCount) }) }}</span>
         </p>
-        <NuxtLink class="button" :to="`/article/${hero.articleId}`">{{ t('home.readMore') }}</NuxtLink>
+        <NuxtLink class="button" :to="langPath(`/article/${hero.articleId}`)">{{ t('home.readMore') }}</NuxtLink>
       </div>
 
-      <NuxtLink class="hero-media" :to="`/article/${hero.articleId}`" :aria-label="hero.title">
+      <NuxtLink class="hero-media" :to="langPath(`/article/${hero.articleId}`)" :aria-label="hero.title">
         <img v-if="heroCover" :src="heroCover" :alt="hero.title" />
         <span v-else class="cover-placeholder" aria-hidden="true">{{ heroInitial }}</span>
       </NuxtLink>
@@ -84,7 +84,7 @@ useSeoMeta({
       <NuxtLink
         v-for="item in chips"
         :key="item.categoryId"
-        :to="`/category/${item.categoryKey}`"
+        :to="langPath(`/category/${item.categoryKey}`)"
         class="category-chip"
       >
         <span class="chip-name">{{ item.categoryName }}</span>

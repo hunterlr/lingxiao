@@ -121,6 +121,21 @@ public class FlowableWorkflowEngine implements WorkflowEngine {
     }
 
     @Override
+    public String bpmnXml(String deploymentId, String resourceName) {
+        if (!org.springframework.util.StringUtils.hasText(deploymentId) || !org.springframework.util.StringUtils.hasText(resourceName)) {
+            throw new ServiceException(ErrorCode.BAD_REQUEST, "流程部署信息缺失，无法读取 BPMN");
+        }
+        try (java.io.InputStream in = repositoryService().getResourceAsStream(deploymentId, resourceName)) {
+            if (in == null) {
+                throw new ServiceException(ErrorCode.NOT_FOUND, "BPMN 资源不存在");
+            }
+            return org.springframework.util.StreamUtils.copyToString(in, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new ServiceException(ErrorCode.INTERNAL_ERROR, "读取 BPMN 失败：" + e.getMessage());
+        }
+    }
+
+    @Override
     public long countRunning(String processKey) {
         return runtimeService().createProcessInstanceQuery()
                 .processDefinitionKey(processKey)

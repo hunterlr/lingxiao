@@ -11,7 +11,7 @@ const api = usePortalApi()
 const config = useRuntimeConfig()
 // 会员 composable 必须在首个 await 前初始化，避免异步 setup 丢上下文
 const { isLoggedIn, fetchInteraction, setFavorite, setLike, fetchComments, submitComment } = useMemberAuth()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 const articleId = String(route.params.id || '')
 if (!/^\d+$/.test(articleId)) {
@@ -239,10 +239,10 @@ useHead(() => {
 <template>
   <article v-if="article" class="article-page">
     <nav class="breadcrumb" :aria-label="t('common.breadcrumb')">
-      <NuxtLink to="/">{{ t('common.home') }}</NuxtLink>
+      <NuxtLink :to="langPath('/')">{{ t('common.home') }}</NuxtLink>
       <template v-for="item in trail" :key="item.categoryId">
         <span class="breadcrumb-sep" aria-hidden="true">/</span>
-        <NuxtLink :to="`/category/${item.categoryKey}`">{{ item.categoryName }}</NuxtLink>
+        <NuxtLink :to="langPath(`/category/${item.categoryKey}`)">{{ item.categoryName }}</NuxtLink>
       </template>
     </nav>
 
@@ -342,7 +342,7 @@ useHead(() => {
         </form>
         <p v-else class="form-hint comment-login-hint">
           {{ t('article.commentLogin') }}
-          <NuxtLink :to="loginTarget()">{{ t('article.goLogin') }}</NuxtLink>
+          <NuxtLink :to="langPath(loginTarget())">{{ t('article.goLogin') }}</NuxtLink>
         </p>
       </template>
     </section>
@@ -355,7 +355,7 @@ useHead(() => {
         </a>
         <span v-else>{{ article.source }}</span>
       </p>
-      <NuxtLink class="button ghost" to="/">{{ t('article.backHome') }}</NuxtLink>
+      <NuxtLink class="button ghost" :to="langPath('/')">{{ t('article.backHome') }}</NuxtLink>
     </footer>
 
     <section v-if="related.length" class="section related">

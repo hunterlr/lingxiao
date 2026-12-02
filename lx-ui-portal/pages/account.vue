@@ -84,7 +84,7 @@
         <p v-else-if="!favorites.length" class="favorites-empty">{{ t('account.favorites.empty') }}</p>
         <ul v-else class="favorites-list">
           <li v-for="row in favorites" :key="String(row.item.articleId)" class="favorite-item">
-            <NuxtLink v-if="row.summary" :to="`/article/${row.item.articleId}`" class="favorite-link">
+            <NuxtLink v-if="row.summary" :to="langPath(`/article/${row.item.articleId}`)" class="favorite-link">
               <img
                 v-if="favoriteCover(row.summary)"
                 :src="favoriteCover(row.summary) || ''"
@@ -557,7 +557,7 @@ const {
   kickOtherSessions
 } = useMemberAuth()
 const portalApi = usePortalApi()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 await ensureProfile(true)
 

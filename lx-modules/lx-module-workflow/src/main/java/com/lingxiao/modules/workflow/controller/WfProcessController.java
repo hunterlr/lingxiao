@@ -53,6 +53,13 @@ public class WfProcessController {
         return R.ok(processService.categories());
     }
 
+    /** 流程设计器回显：返回部署里的 BPMN 原文。 */
+    @RequiresPermission("platform:workflow:process:list")
+    @GetMapping("/{defId}/xml")
+    public R<String> bpmnXml(@PathVariable Long defId) {
+        return R.ok(processService.bpmnXml(defId));
+    }
+
     @RequiresPermission("platform:workflow:process:import")
     @Log(title = "流程定义", businessType = BusinessType.INSERT)
     @PostMapping("/import")

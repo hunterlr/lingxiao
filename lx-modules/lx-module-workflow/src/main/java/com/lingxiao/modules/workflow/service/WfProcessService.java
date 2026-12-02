@@ -181,6 +181,14 @@ public class WfProcessService {
         defMapper.updateById(def);
     }
 
+    /**
+     * 读取流程定义对应的 BPMN 原文，供设计器回显。
+     */
+    public String bpmnXml(Long defId) {
+        WfProcessDef def = mustGet(defId);
+        return engine.bpmnXml(def.getDeploymentId(), def.getResourceName());
+    }
+
     public void delete(Long defId) {
         WfProcessDef def = mustGet(defId);
         long running = engine.countRunning(def.getProcessKey());

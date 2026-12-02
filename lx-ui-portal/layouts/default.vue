@@ -3,7 +3,7 @@ const route = useRoute()
 const portalSiteUrl = String(useRuntimeConfig().public.siteUrl || '').replace(/\/$/, '')
 const api = usePortalApi()
 const { profile, isLoggedIn, ensureProfile, unreadCount, refreshUnread } = useMemberAuth()
-const { t, lang, applyLangFromUrl, loadPack, setLang, languages, config: langConfig } = usePortalI18n()
+const { t, lang, applyLangFromUrl, loadPack, setLang, languages, langPath, config: langConfig } = usePortalI18n()
 
 const { data: site } = await useAsyncData('portal-site', api.fetchSite)
 const { data: categories } = await useAsyncData('portal-categories', api.fetchCategories)
@@ -63,7 +63,7 @@ watch(
 function submitSearch() {
   const text = keyword.value.trim()
   if (!text) return
-  return navigateTo({ path: '/search', query: { keyword: text } })
+  return navigateTo(langPath({ path: '/search', query: { keyword: text } }))
 }
 
 useHead(() => {
@@ -123,7 +123,7 @@ useSeoMeta({
 
     <header class="site-header">
       <div class="container header-inner">
-        <NuxtLink to="/" class="brand" :aria-label="siteName">
+        <NuxtLink :to="langPath('/')" class="brand" :aria-label="siteName">
           <img v-if="logo" :src="logo" :alt="siteName" class="brand-logo" />
           <span v-else class="brand-mark" aria-hidden="true">凌</span>
           <span class="brand-text">
@@ -133,11 +133,11 @@ useSeoMeta({
         </NuxtLink>
 
         <nav class="site-nav" :aria-label="t('layout.nav.label')">
-          <NuxtLink to="/" class="nav-link" :class="{ 'is-active': route.path === '/' }">{{ t('common.home') }}</NuxtLink>
+          <NuxtLink :to="langPath('/')" class="nav-link" :class="{ 'is-active': route.path === '/' }">{{ t('common.home') }}</NuxtLink>
           <NuxtLink
             v-for="item in navItems"
             :key="item.key"
-            :to="item.url"
+            :to="langPath(item.url)"
             class="nav-link"
             :class="{ 'is-active': route.path === item.url || route.path.startsWith(`${item.url}/`) }"
           >
@@ -215,7 +215,7 @@ useSeoMeta({
           <p>{{ site?.seoDescription || t('layout.footer.tagline') }}</p>
         </div>
         <nav class="footer-links" :aria-label="t('layout.footer.nav')">
-          <NuxtLink to="/">{{ t('common.home') }}</NuxtLink>
+          <NuxtLink :to="langPath('/')">{{ t('common.home') }}</NuxtLink>
           <NuxtLink v-for="item in navItems" :key="item.key" :to="item.url">
             {{ item.label }}
           </NuxtLink>

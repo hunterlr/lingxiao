@@ -394,3 +394,27 @@ SSR 首页                       <title> / description / canonical / hero 均存
 - canonical 指当前语言地址，hreflang 互指并带 `x-default`；sitemap 每个地址按语言各出一条、
   用 `xhtml:link` 互指；
 - **限制**：路由前缀在构建期由 `pages:extend` 生成，新增语言要改 `nuxt.config.ts` 并重新构建门户。
+
+## 11. 语言前缀与站内链接（2026-12-03）
+
+门户支持 `path` / `query` / `cookie` 三种语言寻址，但页面里的站内链接不能写死绝对路径，否则从 `/en/` 点进文章会掉回默认语言。
+
+**约定**
+
+- 所有站内链接统一走 `usePortalI18n().langPath(path)`：
+  - `path` 模式补语言前缀，默认语言且未强制带前缀时不补；
+  - `query` 模式补 `?lang=`；
+  - `cookie` 模式原样返回；
+  - 支持字符串和 `{ path, query }` 两种形式。
+- 禁止在模板里直接写 `` `/article/${id}` ``、`/category/...`、`to="/"`。
+- 例外：会员 / 登录 / 注册等账号流程仍用无前缀路径，避免登录回跳地址被前缀干扰。
+
+**检查方式**
+
+```bash
+# 首页与文章页各取中英两份，确认标题/正文只出现对应语言
+curl -s http://127.0.0.1:3100/ | grep -c '中文标题'
+curl -s http://127.0.0.1:3100/en/ | grep -c 'English title'
+```
+
+同时看 `/en/` 里文章卡片的 `href` 是否以 `/en/article/` 开头。

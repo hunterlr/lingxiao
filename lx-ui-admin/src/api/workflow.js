@@ -23,6 +23,11 @@ export function importProcess(formData) {
   })
 }
 
+/** 读取部署里的 BPMN 原文，供设计器回显 */
+export function getProcessXml(defId) {
+  return http.get(`/admin/workflow/process/${defId}/xml`)
+}
+
 export function changeProcessStatus(defId, status) {
   return http.put(`/admin/workflow/process/${defId}/status`, null, { params: { status } })
 }

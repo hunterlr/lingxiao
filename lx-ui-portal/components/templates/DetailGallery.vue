@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PortalArticleDetail } from '~/types/portal'
 
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 /**
  * 图集详情模板（detail.gallery）：封面优先，正文前展示扩展图集。
@@ -20,7 +20,7 @@ const images = computed(() => galleryImages(props.article.ext?.images))
   <div class="template-detail-gallery detail-gallery">
     <header class="article-header">
       <p v-if="article.category" class="eyebrow">
-        <NuxtLink :to="`/category/${article.category.categoryKey}`">{{ article.category.categoryName }}</NuxtLink>
+        <NuxtLink :to="langPath(`/category/${article.category.categoryKey}`)">{{ article.category.categoryName }}</NuxtLink>
       </p>
       <h1 class="article-title">{{ article.title }}</h1>
       <p v-if="article.summary" class="article-summary">{{ article.summary }}</p>
@@ -43,7 +43,7 @@ const images = computed(() => galleryImages(props.article.ext?.images))
 
     <ul v-if="tags.length" class="tag-list" :aria-label="t('article.tags')">
       <li v-for="tag in tags" :key="tag.tagId" class="tag">
-        <NuxtLink :to="`/tag/${tag.tagKey}`">{{ tag.tagName }}</NuxtLink>
+        <NuxtLink :to="langPath(`/tag/${tag.tagKey}`)">{{ tag.tagName }}</NuxtLink>
       </li>
     </ul>
   </div>

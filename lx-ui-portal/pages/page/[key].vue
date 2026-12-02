@@ -6,7 +6,7 @@ definePageMeta({
 const route = useRoute()
 const api = usePortalApi()
 const config = useRuntimeConfig()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 const pageKey = String(route.params.key || '')
 const siteUrl = String(config.public.siteUrl).replace(/\/$/, '')
@@ -32,7 +32,7 @@ useSeoMeta({
 <template>
   <article v-if="page" class="simple-page">
     <nav class="breadcrumb" :aria-label="t('common.breadcrumb')">
-      <NuxtLink to="/">{{ t('common.home') }}</NuxtLink>
+      <NuxtLink :to="langPath('/')">{{ t('common.home') }}</NuxtLink>
       <span class="breadcrumb-sep" aria-hidden="true">/</span>
       <span>{{ page.pageName }}</span>
     </nav>

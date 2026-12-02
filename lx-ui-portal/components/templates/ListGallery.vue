@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PortalArticleSummary, PortalCategory } from '~/types/portal'
 
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 /**
  * 图集列表模板（list.gallery）：封面优先的网格。
@@ -20,7 +20,7 @@ defineProps<{
     <NuxtLink
       v-for="article in articles"
       :key="article.articleId"
-      :to="`/article/${article.articleId}`"
+      :to="langPath(`/article/${article.articleId}`)"
       class="gallery-card"
     >
       <div class="gallery-media">

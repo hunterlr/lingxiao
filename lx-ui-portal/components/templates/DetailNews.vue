@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PortalArticleDetail } from '~/types/portal'
 
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 /**
  * 新闻详情模板（detail.news）：更紧凑的标题层级与引文式摘要。
@@ -18,7 +18,7 @@ const tags = computed(() => props.article.tags || [])
   <div class="template-detail-news detail-news">
     <header class="article-header">
       <p v-if="article.category" class="eyebrow">
-        <NuxtLink :to="`/category/${article.category.categoryKey}`">{{ article.category.categoryName }}</NuxtLink>
+        <NuxtLink :to="langPath(`/category/${article.category.categoryKey}`)">{{ article.category.categoryName }}</NuxtLink>
       </p>
       <h1 class="article-title">{{ article.title }}</h1>
       <div class="article-meta">
@@ -38,7 +38,7 @@ const tags = computed(() => props.article.tags || [])
 
     <ul v-if="tags.length" class="tag-list" :aria-label="t('article.tags')">
       <li v-for="tag in tags" :key="tag.tagId" class="tag">
-        <NuxtLink :to="`/tag/${tag.tagKey}`">{{ tag.tagName }}</NuxtLink>
+        <NuxtLink :to="langPath(`/tag/${tag.tagKey}`)">{{ tag.tagName }}</NuxtLink>
       </li>
     </ul>
   </div>

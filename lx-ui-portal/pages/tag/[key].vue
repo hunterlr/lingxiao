@@ -12,7 +12,7 @@ definePageMeta({
 const route = useRoute()
 const api = usePortalApi()
 const config = useRuntimeConfig()
-const { t } = usePortalI18n()
+const { t, langPath } = usePortalI18n()
 
 const tagKey = String(route.params.key || '')
 const pageNum = Math.max(1, Number(route.query.page) || 1)
@@ -47,7 +47,7 @@ useHead({
 <template>
   <div class="list-page tag-page">
     <nav class="breadcrumb" :aria-label="t('common.breadcrumb')">
-      <NuxtLink to="/">{{ t('common.home') }}</NuxtLink>
+      <NuxtLink :to="langPath('/')">{{ t('common.home') }}</NuxtLink>
       <span class="breadcrumb-sep" aria-hidden="true">/</span>
       <span>{{ t('tag.breadcrumb') }}</span>
       <span class="breadcrumb-sep" aria-hidden="true">/</span>
@@ -62,7 +62,7 @@ useHead({
         <NuxtLink
           v-for="item in tags"
           :key="item.tagId"
-          :to="`/tag/${item.tagKey}`"
+          :to="langPath(`/tag/${item.tagKey}`)"
           :class="{ 'is-active': item.tagKey === tagKey }"
         >
           #{{ item.tagName }}

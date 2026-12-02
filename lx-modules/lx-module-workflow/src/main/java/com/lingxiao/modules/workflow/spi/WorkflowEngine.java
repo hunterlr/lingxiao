@@ -28,6 +28,9 @@ public interface WorkflowEngine {
     /** 删除部署（级联删流程定义）；调用前必须确认没有运行中实例。 */
     void deleteDeployment(String deploymentId);
 
+    /** 读取部署里的 BPMN 原文；设计器回显用。 */
+    String bpmnXml(String deploymentId, String resourceName);
+
     /** 某流程 key 的运行中实例数。 */
     long countRunning(String processKey);
 

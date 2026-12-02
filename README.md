@@ -9,6 +9,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-2.7.18-6DB33F)](pom.xml)
 [![Vue](https://img.shields.io/badge/Vue-3.5-42B883)](lx-ui-admin/package.json)
 [![MySQL](https://img.shields.io/badge/MySQL-5.7%20%7C%208.0-4479A1)](deploy/sql/init-db.sql)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791)](docs/14-multi-database.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 [中文](README.md) · [English](README.en.md)
@@ -19,7 +20,7 @@
 
 凌霄是一套面向中后台系统的**模块化单体**基座。它不是又一个「生成完就扔」的脚手架，而是把后台项目里最费时间的那几件事——登录与权限、文件与图片、定时任务、日志审计、代码生成、部署交付——做成可直接使用的完整闭环，业务代码只管写自己的领域逻辑。
 
-已完成 **v1.0 后台基座、v1.1 CMS、v1.2 会员、v1.3 内容门户**，以及 v1.4 的 CMS 模板与数据库语言包。所有业务能力都是可插拔模块，工作流、SaaS 多租户后续按同样方式接入，不需要改动基座。
+已完成 **v1.0 后台基座、v1.1 CMS、v1.2 会员、v1.3 内容门户、v1.4 多语言与 CMS 模板、v1.5 工作流**（Flowable：动态表单、会签与条件分支、业务审核接入、站内信 / 催办 / 委托），多数据库适配已完成 MySQL 8 与 PostgreSQL 16 的实测。所有业务能力都是可插拔模块，SaaS 多租户后续按同样方式接入，不需要改动基座。
 
 <p align="center">
   <img src="docs/images/02-dashboard.png" width="900" alt="凌霄后台首页" />
@@ -94,7 +95,7 @@
 - CMS 内容按语言人工维护：译文只存草稿 / 已发布，未发布回退默认语言；后台「翻译」入口可复制原文再改写
 - 门户语言寻址可配：`path`（`/en/article/1`，默认）/ `query` / `cookie`，默认语言与是否带前缀都能改；path 模式出 hreflang 与多语言 sitemap
 
-**工作流（v1.5 模块，第一刀）**
+**工作流（v1.5 模块）**
 
 - 独立模块 `lx-module-workflow`，引擎 Flowable 6.8（自建配置，模块关闭时引擎不启动、`ACT_*` 不建）
 - 流程定义：上传 BPMN 部署、启停、删除；内置两级审批示例，首次启用自动部署
@@ -128,7 +129,7 @@
 **工程**
 
 - Maven 多模块 + 自动装配 + 三层模块开关，**关闭 = 不加载**（Bean、接口、迁移、前端路由一起下线）
-- 331 项单元测试（55 个测试类，不依赖 MySQL / Redis），GitHub Actions 覆盖 JDK 8 / 11 / 17 与后台前端构建
+- 394 项单元测试（67 个测试类，不依赖 MySQL / Redis），GitHub Actions 覆盖 JDK 8 / 11 / 17、后台前端与门户构建
 - 一个 jar 同时跑在 JDK 8 / 11 / 17 上
 - 生产配置与发布包组装脚本齐备：`java -jar` + Nginx，prod 关闭生成器 / 接口文档 / SQL 日志
 
@@ -179,13 +180,14 @@
 | 工具 | Hutool 5.8 · Lombok · Velocity 2.3（代码生成模板）· Thumbnailator 0.4.8 |
 | 前端 | Vue 3.5 · Vite 5 · Element Plus 2.8 · Pinia 2 · Vue Router 4 · axios |
 | 门户 | Nuxt 3.21 · Vue 3.5 · Nitro 2（SSR，纯 CSS，无 UI 框架） |
+| 移动端 | Vue 3.5 · Vite 5（H5，hash 路由，无 UI 框架） |
 | 数据库 | MySQL 5.7 / 8.0（首发，主支持）· PostgreSQL 16（迁移脚本齐全，已实测）· 达梦 DM8（脚本与适配已就绪，未实机验证）· 人大金仓（未开始） |
 
 依赖版本统一收口在 [`lx-dependencies/pom.xml`](lx-dependencies/pom.xml)，逐项用途见 [docs/22-dependencies.md](docs/22-dependencies.md)。
 
 ## 快速开始
 
-**环境要求**：JDK 8+、Maven 3.6+、Node 18+、MySQL 5.7 或 8.0。
+**环境要求**：JDK 8+、Maven 3.6+、Node 18+（后台 / 门户 / 移动端）、MySQL 5.7 或 8.0；用 PostgreSQL 16 时改三个环境变量即可（见「配置说明」）。
 
 ```bash
 # 1. 建库建号（先把 init-db.sql 里的 CHANGE_ME 换成真实密码）
@@ -195,13 +197,18 @@ mysql -uroot -p < deploy/sql/init-db.sql
 mvn -DskipTests package
 DB_PORT=3306 DB_PASSWORD=<你的密码> java -jar lx-boot/target/lingxiao.jar
 
-# 3. 启动前端（另开终端）
+# 3. 启动后台前端（另开终端）
 cd lx-ui-admin
 npm ci
 npm run dev
 
 # 4. 启动内容门户（可选，在仓库根目录另开终端）
 cd lx-ui-portal
+npm install
+npm run dev
+
+# 5. 启动移动端 H5（可选，另开终端）
+cd lx-ui-mobile
 npm install
 npm run dev
 ```
@@ -216,16 +223,215 @@ npm run dev
 > 想跳过逐条迁移、直接拿到带菜单和参数的完整数据，可以导入版本快照
 > [`deploy/sql/lingxiao-1.4.0.sql`](deploy/sql/lingxiao-1.4.0.sql)。
 
-**常用配置**
-
-| 环境变量 | 默认值 | 说明 |
-|---|---|---|
-| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3307` | 数据库地址，标准 MySQL 端口请设 `3306` |
-| `DB_NAME` / `DB_USER` / `DB_PASSWORD` | `lingxiao` / `lingxiao` / `lingxiao123` | 数据库账号 |
-| `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `6379` | 仅 `lx.redis.enabled=true` 时生效 |
-| `SERVER_PORT` | `8080` | 后端端口 |
-
 **部署**：`deploy/` 提供生产配置、Linux / Windows 启停脚本、systemd 单元、Nginx 示例与发布包组装脚本，见 [deploy/README.md](deploy/README.md)。
+
+## 配置说明
+
+配置分三层，优先级从高到低：**命令行参数 / 环境变量 → `application*.yml` → 后台运行期参数（`sys_config`）**。数据源、端口、模块开关改了要重启；运行期参数保存即生效。
+
+### 1. 配置文件与启动方式
+
+| 文件 | 用途 |
+|---|---|
+| `lx-boot/src/main/resources/application.yml` | jar 内默认值：端口、数据源默认、模块开关、文件、CMS 扫描、任务线程池 |
+| `deploy/config/application-prod.yml` | 生产模板：全部外部化、优雅停机、关生成器与接口文档、日志落文件 |
+| `lx-boot/src/main/resources/application-postgresql.yml` | PostgreSQL 连接模板（驱动 / URL / `lx.db.vendor`） |
+| `lx-boot/src/main/resources/application-dm.yml` | 达梦模板（`spring.flyway.enabled=false`，建表走整库脚本） |
+
+```bash
+java -jar lingxiao.jar                                      # 默认（MySQL）
+java -jar lingxiao.jar --spring.profiles.active=prod         # 加载外置 config/application-prod.yml
+java -jar lingxiao.jar --spring.profiles.active=postgresql   # PostgreSQL 模板
+
+# 切 PostgreSQL（复用 prod 模板）
+DB_DRIVER=org.postgresql.Driver \
+DB_URL='jdbc:postgresql://127.0.0.1:5432/lingxiao?stringtype=unspecified' \
+DB_VENDOR=postgresql \
+DB_PASSWORD=<密码> \
+java -jar lingxiao.jar --spring.profiles.active=prod
+```
+
+- 外置 `config/` 目录优先于 jar 内同名文件；命令行参数优先级最高，如 `--server.port=9090`。
+- 迁移目录按厂商自动选择：MySQL 用 `db/migration/<module>/`，PostgreSQL 用 `db/migration-postgresql/<module>/`，达梦用 `db/migration-dm/<module>/`；同一份代码不混用。
+- MySQL 已有库的迁移记录在 `flyway_schema_history`，PG / 达梦各用独立表名，互不影响。
+
+### 2. 环境变量
+
+**后端：数据源与运行**
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `DB_HOST` / `DB_PORT` | `127.0.0.1` / `3307` | 数据源地址；标准 MySQL 端口改成 `3306`（prod 模板默认 3306） |
+| `DB_NAME` / `DB_USER` | `lingxiao` / `lingxiao` | 库名与账号 |
+| `DB_PASSWORD` | 开发默认值 | 生产必填；prod 模板不提供默认值 |
+| `DB_DRIVER` | `com.mysql.cj.jdbc.Driver` | PG 用 `org.postgresql.Driver`，达梦用 `dm.jdbc.driver.DmDriver` |
+| `DB_URL` | 由 host / port / name 拼装 | 只有生产需要；显式给完整 JDBC URL（PG 要带 `stringtype=unspecified`） |
+| `DB_VENDOR` | 空 | 空 = 按 JDBC 元数据识别（`mysql` / `postgresql` / `dm` / `kingbase`）；识别不出直接启动失败，不猜 |
+| `DB_POOL_SIZE` / `DB_MIN_IDLE` | `20` / `5` | prod 连接池上限 / 空闲下限 |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_PASSWORD` / `REDIS_DB` | `127.0.0.1` / `6379` / 空 / `0` | 仅当 `lx.redis.enabled=true` 时使用 |
+| `LX_REDIS_ENABLED` | `false` | Redis 总开关：会话与验证码是否落 Redis（多实例部署时打开） |
+| `SERVER_PORT` | `8080` | 后端端口 |
+| `LX_CAPTCHA_ENABLED` | `true` | 图形验证码总闸（后台与会员共用），关闭后不再校验 |
+| `LX_APP_NAME` / `LX_APP_NAME_EN` / `LX_APP_VERSION` | 取自 `application.yml` | 私有化改品牌，前端无需重新构建 |
+| `LX_FILE_PATH` | `./data/upload` | 本地存储目录（prod） |
+| `LX_LOG_FILE` | `./logs/lingxiao.log` | 日志文件（prod） |
+
+**内容门户（Nuxt）**
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `NUXT_BACKEND_BASE` | `http://127.0.0.1:8080` | Nitro 把 `/api/**` 代理到这里，浏览器不直连后端 |
+| `NUXT_PUBLIC_SITE_KEY` | `main` | 门户默认站点标识，须与后台 CMS 站点 `siteKey` 一致 |
+| `NUXT_PUBLIC_SITE_URL` | `http://127.0.0.1:3000` | 站点绝对地址，用于 canonical / og:url / sitemap |
+| `NUXT_PUBLIC_PAGE_SIZE` | `9` | 列表每页条数（接口上限 50） |
+| `PORT` | `3000` | 门户进程端口 |
+
+**移动端 H5（Vite）**
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `VITE_API_BASE` | 空 | 空 = 与页面同源请求 `/api/**`；前后端不同域时才需要填 |
+
+### 3. 模块开关
+
+关闭 = **Bean 不装配、接口 404、该模块迁移不执行、菜单不下发、前端路由隐藏**，不是“运行时返回空列表”。
+
+| 配置键 | 默认 | 关闭后的效果 |
+|---|---|---|
+| `lx.module.modules.job.enabled` | `true` | 定时任务接口 404，菜单落占位页；已建任务与日志不动 |
+| `lx.module.modules.generator.enabled` | `true`（prod 默认 `false`） | `/api/admin/tool/gen/**` 404 |
+| `lx.module.modules.cms.enabled` | `true` | CMS 后台与 `/api/portal/cms/**` 404，`cms_*` 不迁移 |
+| `lx.module.modules.member.enabled` | `true` | `/api/app/**` 与 `/api/admin/member/**` 404，`mem_*` 不迁移 |
+| `lx.module.modules.workflow.enabled` | `false` | 工作流接口 404，Flowable 引擎不启动，`ACT_*` / `wf_*` 都不建 |
+| `lx.module.i18n.enabled` | `true` | 多语言接口 404，`i18n_*` 不迁移，文案回退资源包 |
+| `lx.module.modules.demo.enabled` | `false` | 演示模块不装配（用于验证关闭态） |
+
+`system` 与 `file` 是基座必需，没有开关。
+
+> 注意区分两级：`lx.module.modules.member.enabled` 是**模块开关**（关闭后接口 404、`mem_*` 不迁移）；后台参数 `mem.enabled` 是**运行期总开关**（接口仍在，返回 1003「会员功能已关闭」）。评论、消息开关同属后者。
+
+### 4. 基础设施参数
+
+这些参数改的是进程行为，统一放在 `application.yml`，不走 `sys_config`。
+
+| 配置键 | 默认 | 说明 |
+|---|---|---|
+| `lx.db.vendor` | 空 | 空 = 自动识别；MySQL 可不配，走代理层时建议显式写 |
+| `lx.redis.enabled` | `false` | `true` = Sa-Token 会话与验证码落 Redis，支持多实例；切换需重启 |
+| `lx.captcha.enabled` | `true` | 验证码总闸，生产不要关 |
+| `lx.file.storage` | `local` | 当前实现为本地磁盘，对象存储通过 `StorageService` 扩展 |
+| `lx.file.local-path` | `./data/upload` | 本地存储根目录，相对路径按进程工作目录解析 |
+| `lx.file.max-size-mb` | `10` | 单文件上限；运行期参数 `sys.file.uploadMaxMb` 优先于它 |
+| `lx.file.thumb-size` / `lx.file.medium-size` | `160` / `800` | 图片变体最长边（px） |
+| `lx.file.max-pixels` | `20000000` | 超过只入库宽高、不生成变体，防解压炸弹 |
+| `lx.cms.schedule-scan-interval-ms` | `30000` | 定时发布扫描间隔 |
+| `lx.cms.schedule-scan-initial-delay-ms` | `15000` | 启动后首轮扫描延迟 |
+| `lx.cms.schedule-batch-size` | `200` | 单轮最多发布篇数 |
+| `lx.cms.version-keep` | `30` | 每篇文章保留的历史版本数 |
+| `lx.job.pool-size` | `4` | 调度线程池大小 |
+| `lx.job.lock-timeout-seconds` | `600` | 集群锁超时；必须大于最长任务执行时间 |
+| `lx.job.shutdown-wait-seconds` | `10` | 停机时等待在跑任务完成 |
+| `sa-token.timeout` | `43200` | 后台 Token 有效期（秒，12 小时） |
+| `spring.servlet.multipart.max-file-size` / `max-request-size` | `10MB` / `20MB` | 单文件 / 单请求上限 |
+| `springdoc.api-docs.enabled` / `springdoc.swagger-ui.enabled` | `true` | 生产关掉（prod 模板已关） |
+| `knife4j.production` | `false` | `true` = 屏蔽 `/doc.html` |
+
+### 5. 运行期参数（后台「系统管理 → 参数设置」）
+
+共 38 项，保存在 `sys_config`，保存即生效、不用重启。参数值有类型与控件（开关 / 下拉 / 数字），格式不对会被表单拦住。
+
+**后台账号与安全**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `sys.account.captchaEnabled` | `true` | 后台登录是否校验图形验证码 |
+| `sys.account.maxRetryCount` | `5` | 连续失败多少次锁定账号 |
+| `sys.account.lockMinutes` | `10` | 锁定时长（分钟） |
+| `sys.account.passwordPolicy` | `basic` | 密码强度：`off` / `basic`（≥8 位字母+数字）/ `strong`（≥10 位含大小写与符号） |
+| `sys.account.multiDeviceLogin` | `false` | `false` = 新登录踢掉旧会话；`true` = 多端同时在线 |
+
+**日志、文件与工具**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `sys.log.keepDays` | `180` | 操作日志 / 登录日志保留天数 |
+| `sys.file.uploadMaxMb` | `10` | 上传大小上限（MB） |
+| `sys.job.logKeepDays` | `30` | 任务执行日志保留天数 |
+| `sys.editor.type` | `wangeditor-next` | 富文本引擎：`wangeditor-next` / `ueditor-plus` |
+| `sys.gen.author` | `lingxiao` | 代码生成模板里的作者名 |
+
+**会员开关**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `mem.enabled` | `true` | 会员运行期总开关；关闭后门户会员入口隐藏，会员接口返回 1003「会员功能已关闭」 |
+| `mem.comment.enabled` | `true` | 门户评论开关；关闭后评论区降级、提交返回 1003 |
+| `mem.message.enabled` | `true` | 站内消息开关；关闭后消息接口返回 1003，页头角标与入口隐藏 |
+
+<details>
+<summary>展开会员安全、注册与第三方登录参数（21 项）</summary>
+
+**会员账号安全**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `mem.security.captchaEnabled` | `true` | 会员注册 / 登录 / 找回是否要验证码（仍受 `lx.captcha.enabled` 总闸约束） |
+| `mem.security.passwordPolicy` | `basic` | 会员密码强度，取值同后台 |
+| `mem.security.captchaMaxAttempts` | `3` | 同一验证码允许尝试次数 |
+| `mem.account.maxRetryCount` | `5` | 会员登录失败锁定阈值 |
+| `mem.account.lockMinutes` | `10` | 会员锁定时长（分钟） |
+| `mem.account.multiDeviceLogin` | `false` | 会员是否允许多端在线 |
+| `mem.account.loginRateLimitCount` | `30` | 登录限流：窗口内最大次数 |
+| `mem.account.loginRateLimitMinutes` | `10` | 登录限流窗口（分钟） |
+
+**注册与找回密码**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `mem.register.mobileRequired` | `false` | 注册是否必填手机号 |
+| `mem.register.emailRequired` | `false` | 注册是否必填邮箱 |
+| `mem.register.resetCodeExpireMinutes` | `10` | 找回密码验证码有效期 |
+| `mem.register.rateLimitCount` | `5` | 注册限流次数 |
+| `mem.register.rateLimitMinutes` | `10` | 注册限流窗口 |
+| `mem.register.resetRateLimitCount` | `5` | 找回密码限流次数 |
+| `mem.register.resetRateLimitMinutes` | `10` | 找回密码限流窗口 |
+
+**换绑手机 / 邮箱**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `mem.account.contactCodeExpireMinutes` | `10` | 换绑验证码有效期 |
+| `mem.account.contactRateLimitCount` | `5` | 换绑限流次数 |
+| `mem.account.contactRateLimitMinutes` | `10` | 换绑限流窗口 |
+
+**第三方登录**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `mem.oauth.enabled` | `false` | 第三方登录总开关；关闭时门户隐藏全部按钮 |
+| `mem.oauth.autoRegister` | `true` | 首次第三方登录是否自动建会员账号 |
+| `mem.oauth.portalBaseUrl` | `http://127.0.0.1:3000` | 回调后跳回的门户地址，生产改成真实域名 |
+
+</details>
+
+**门户语言寻址（多语言模块）**
+
+| 参数键 | 默认 | 说明 |
+|---|---|---|
+| `portal.i18n.mode` | `path` | `path` = `/en/article/1`；`query` = `?lang=en`；`cookie` = 只认 Cookie |
+| `portal.i18n.defaultLang` | `zh-CN` | 默认语言；改成 `en-US` 就是英文站 |
+| `portal.i18n.defaultLangInPath` | `false` | `false` = 默认语言不带前缀（`/article/1`）；`true` = 强制 `/zh-cn/...` |
+| `portal.i18n.langs` | `zh-CN,en-US` | 门户对外语言列表；不在列表里的语言直接 404 |
+
+> 第三方登录的平台与凭据在后台「会员管理 → 渠道配置」维护，不在 `sys_config` 里；短信 / 邮件通道同样在该页面切换（`dev` 只写日志，`prod` 走部署方提供的实现）。
+
+### 6. 生产上线要点
+
+- 用 `--spring.profiles.active=prod`，并显式设置 `DB_PASSWORD`；prod 模板不会再给默认密码。
+- 生成器、接口文档、SQL 日志在 prod 模板里已关闭；若要排查问题再临时打开。
+- 工作流默认关闭，需要时显式设 `lx.module.modules.workflow.enabled=true`，并确认库账号有建表权限（`ACT_*` 由引擎自建）。
+- 多实例部署把 `lx.redis.enabled` 打开，否则会话只在单机有效。
+- 升级前备份数据库；`sys_config` 与 `flyway_schema_history` 不要手工改。
 
 ## 目录结构
 
@@ -256,6 +462,7 @@ lingxiao/
 ├─ lx-ui-portal/             # Nuxt3 内容门户（SSR，只读门户接口 + 会员接口）
 ├─ lx-ui-mobile/             # 移动端 H5（Vue3 + Vite：登录 / 待办 / 发起 / 我发起 / 已办 / 详情）
 ├─ deploy/                   # SQL、启停脚本、Nginx、发布包组装
+├─ tools/sql-convert/        # MySQL 迁移转 PostgreSQL / 达梦的转换脚本
 └─ docs/                     # 设计文档与施工记录
 ```
 
@@ -275,7 +482,8 @@ lingxiao/
 /api/admin/member/**                     会员管理 / 渠道配置 / 评论审核 / 第三方登录 / 站内消息（v1.2 模块）
 /api/app/**                              会员注册 / 登录 / 找回 / 个人中心（含头像上传 / 登录设备） / 收藏点赞 / 评论 / 第三方登录 / 站内消息
 /api/admin/i18n/**                       语言 / 翻译 / 语言包（v1.4 模块）
-/api/portal/i18n/**                     门户公开语言包
+/api/portal/i18n/**                     门户公开语言包（含门户语言寻址配置）
+/api/admin/workflow/**                   流程定义 / 表单 / 待办 / 已办 / 实例 / 消息 / 催办 / 委托（v1.5 模块）
 /api/admin/tool/gen/**                  代码生成
 /api/admin/file/**                      上传 / 秒传 / 列表 / 改名 / 下载
 /api/file/{fileId}                      公开访问（?size=thumb|medium）
@@ -312,8 +520,10 @@ lingxiao/
 | v1.0 | 后台基座：权限、文件、任务、监控、生成器、部署 | ✅ 已完成 |
 | v1.1 | 多语言 L1（界面双语）、CMS 模块嵌入（后台链路 + 门户 API + 素材选择器） | ✅ 已完成 |
 | v1.2 | 会员体系（注册 / 登录 / 个人中心 / 安全补口 / 渠道配置 / 收藏点赞 / 评论审核 / 第三方登录 / 站内消息） | ✅ 已完成 |
-| v1.3 | Nuxt3 内容门户（首页 / 栏目 / 详情 / 搜索 / 会员中心 / SEO） | ✅ 功能完成；部署脚本与 CI 覆盖待补 |
-| v1.4 | 国际化与审批版：数据库语言包 ✅、CMS 模板 ✅、工作流四刀（表单 / 会签 / 审核 / 消息 / 委托）✅；多数据库适配 | 🚧 多库未开始 |
+| v1.3 | Nuxt3 内容门户（首页 / 栏目 / 详情 / 搜索 / 会员中心 / SEO）+ 交付脚本与 CI 覆盖 | ✅ 已完成 |
+| v1.4 | 国际化与审批版：数据库语言包、CMS 模板、工作流四刀（表单 / 会签 / 审核 / 消息 / 委托）、移动端 H5 | ✅ 已完成 |
+| v1.5 | 多数据库：方言底座、业务 SQL 去方言化、PostgreSQL 16 迁移与实测 | ✅ 已完成 |
+| — | 达梦 DM8：迁移脚本与适配代码已交付，未实机验证 | ⏸ 暂停 |
 | v2.0 | SaaS 多租户 | 规划中 |
 
 > 当前进度、遗留与下一步以 [docs/13-roadmap.md](docs/13-roadmap.md) §12 为准。

@@ -7172,3 +7172,30 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
   zip 内同样能查到；临时移走 dist 后打包按预期报错，恢复后正常。
 - Nginx：3 个 server 块、括号配平；**没有 nginx -t**（本机未装 Nginx）。
 - `package.sh`：与 PowerShell 版对称修改，本机无可用 bash，**未实际执行**。
+
+## 90. README 重写：配置说明与状态同步（2026-12-01）
+
+**范围**：只改 `README.md` / `README.en.md`，不动代码。
+
+**改了什么**
+
+- 顶部状态：补 v1.4 多语言与模板、v1.5 工作流四刀与移动端、多库 MySQL 8 / PostgreSQL 16 实测；单测数 331 → 394 项 / 67 类。
+- 新增「配置说明」整章：
+  - 配置文件与 profile（默认 / prod / postgresql / dm）及启动命令；
+  - 环境变量：后端数据源与运行、门户 Nuxt、移动端 Vite；
+  - 7 个模块开关，写明关闭后的效果，并区分模块开关（404）与运行期开关（1003）；
+  - 基础设施参数（文件、CMS 扫描、任务线程池、Sa-Token、上传、文档）；
+  - 38 项运行期参数，按后台账号、日志文件工具、会员开关、会员安全、注册找回、换绑、第三方登录、门户语言寻址分组；
+  - 生产上线要点。
+- 目录结构补 `tools/sql-convert/`、`db/migration-*` 口径与移动端；接口一览补 `/api/admin/workflow/**`；路线图补 v1.5 与达梦暂停；技术栈补移动端；徽章加 PostgreSQL。
+- 英文版同步，并补上原先缺失的 Workflow 功能块。
+
+**核对口径**
+
+- 参数与默认值取自各模块迁移种子（38 项）与 `application.yml`、`application-prod.yml`、`application-postgresql.yml`、`application-dm.yml`。
+- `mem.enabled` 关闭后返回 1003（不是 404），按 `MemberEnabledInterceptor` 的实际实现描述。
+- 未逐条启动验证每个配置项；数据源与 profile 的写法与 M3 实测命令一致。
+
+**顺带核对**
+
+- `application-dm.yml` / `application-postgresql.yml` 为合法 UTF-8，注释换行正常（控制台 GBK 显示会误判成乱码）。

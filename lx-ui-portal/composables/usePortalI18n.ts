@@ -250,11 +250,15 @@ export function usePortalI18n() {
    */
   async function setLang(next: string): Promise<void> {
     const target = normalizeLang(next)
-    cookie.value = target
     const destination = pathForLang(target)
+    // 先切状态再跳转：客户端导航不会重建布局，只改 URL 的话界面会停在旧语言
+    lang.value = target
+    cookie.value = target
     overrides.value = {}
     loadedFor.value = ''
     await navigateTo(destination, { replace: false })
+    // 页面数据按 key 缓存，同路径切语言不会自动重取；这里统一刷一次
+    await refreshNuxtData()
   }
 
   return {

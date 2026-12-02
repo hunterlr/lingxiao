@@ -7245,3 +7245,28 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 - bpmn-js 不认识 `flowable` 命名空间，必须自带 moddle 描述符，否则导出会静默丢属性。用 `bpmn-moddle` 做了 fromXML/toXML 往返验证。
 - 改 `processKey` 要更新 `bpmn:Process` 元素本身，而不是 canvas 根节点（根节点是 `bpmn:Definitions`）。
 - 后端重建仍要 `clean package`：java 运行时会锁住 `lingxiao.jar`，`mvn clean` 失败先停进程。
+
+## 93. 门户切语言的两层状态同步（2026-12-03）
+
+**现象**：默认进中文正常；点 English 变英文；再点「简体中文」，地址回到 `/`，但界面和正文还是英文。
+
+**两个独立原因**
+
+1. `setLang()` 只写 Cookie 再 `navigateTo`，没有更新 `lang` 状态。客户端导航不会重建布局，布局里的 `applyLangFromUrl()` 只在首次挂载执行，于是语言状态停在 `en-US`。
+2. 页面数据用 `useAsyncData('portal-home-latest')` 这类静态 key 缓存。从 `/en/` 回到 `/` 是同一页面组件、同一 key，直接命中英文缓存，正文不重取。
+
+**修复**
+
+- `setLang()`：先 `lang.value = target` 再跳转，保证按钮和 `t()` 立刻切换；
+- 跳转后 `await refreshNuxtData()`，让当前页所有 `useAsyncData` 用新语言重取；
+- 布局监听 `route.path`，浏览器前进 / 后退或手改地址时重新按 URL 定语言。
+
+**验证**：Puppeteer + 本机 Chrome 真实点击，16/16：
+
+- 默认 `/` 为 `zh-CN`、中文标题；
+- 点 English → `/en`、`en-US`、英文标题，且无中文标题；
+- 英文列表文章链接为 `/en/article/...`，详情只出英文正文；
+- 在英文详情点「简体中文」→ `/article/...`、`zh-CN`、中文正文，且无英文正文；
+- 首页再往返一次仍正确。
+
+脚本在 `.local/pw/lang-switch-check.cjs`（不入库，依赖 puppeteer-core + 本机 Chrome）。

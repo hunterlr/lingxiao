@@ -19,6 +19,8 @@ if (isLoggedIn.value) {
 await applyLangFromUrl()
 await loadPack()
 watch(lang, () => loadPack())
+// 浏览器前进 / 后退或手改地址时，按新 URL 重新定语言
+watch(() => route.path, () => applyLangFromUrl())
 // 客户端登录 / 退出后同步角标，避免要刷新整页才出现
 onMounted(() => {
   if (isLoggedIn.value) refreshUnread()

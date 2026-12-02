@@ -36,6 +36,9 @@ mvn -o -B -ntp -pl lx-modules/lx-module-cms -am test
 
 # 后端：打包
 mvn -o -B -ntp -DskipTests package
+# 只改子模块时，上面这条可能对 lx-boot 打印 "Archive ... is uptodate" 并跳过 jar 打包，
+# 但 repackage 仍打印成功——jar 实际没更新。要拿到新 jar 必须：
+mvn -o -B -ntp -DskipTests clean package
 
 # 后台前端：构建 + 语言包自检（在 lx-ui-admin 下）
 npm run build

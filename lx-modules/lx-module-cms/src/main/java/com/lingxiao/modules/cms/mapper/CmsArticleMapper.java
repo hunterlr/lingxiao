@@ -83,7 +83,7 @@ public interface CmsArticleMapper extends BaseMapper<CmsArticle> {
      */
     @Select("SELECT article_id FROM cms_article "
             + "WHERE del_flag = '0' AND status = '3' "
-            + "AND schedule_time IS NOT NULL AND schedule_time &lt;= #{now} "
+            + "AND schedule_time IS NOT NULL AND schedule_time <= #{now} "
             + "ORDER BY schedule_time ASC")
     List<Long> selectDueScheduledIds(Page<Long> page, @Param("now") LocalDateTime now);
 

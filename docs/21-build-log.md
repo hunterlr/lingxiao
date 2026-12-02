@@ -7199,3 +7199,18 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 **顺带核对**
 
 - `application-dm.yml` / `application-postgresql.yml` 为合法 UTF-8，注释换行正常（控制台 GBK 显示会误判成乱码）。
+
+## 91. 启动时修复排期发布扫描 SQL（2026-12-02）
+
+**现象**：本地全量启动后，`CmsScheduleTask` 每 30 秒报一次 ERROR，MySQL 报语法错误 `near ';= ...'`；CMS 定时发布不可用，日志被刷。
+
+**原因**：`CmsArticleMapper.selectDueScheduledIds` 的注解 SQL 写成了 `schedule_time &lt;= #{now}`（XML 转义残留）。`<=` 不是 `<script>` 上下文，不需要转义；`&lt;` 里的分号被 MySQL 当成语句分隔，实际执行的是 `& lt ; = ...`。
+
+**修复**：
+
+- 该处改回 `<=`，与同文件 `publishDueScheduled` 的写法一致。
+- `countBySlugIncludingDeleted` 的 `&lt;&gt;` **保持不动**：它在 `<script>` 里，改成 `<>` 会让 MyBatis 的 XML 解析直接失败（实测报 `SAXParseException`）。
+
+**验证**：`mvn clean package -DskipTests` 重建后启动 50 秒，日志 0 条 ERROR；`/api/admin/app/profile`、`/api/admin/auth/captcha`、后台 5173、门户 3100（含 `/en/`）、移动端 3200 全部 200；门户首页能取到站点与文章数据。
+
+**顺手记一个构建坑**：只改子模块时，`mvn package` 会对 `lx-boot` 打印 `Archive ... is uptodate` 并跳过 `maven-jar-plugin`，导致 `lingxiao.jar` 不更新（时间戳还是旧的），但 `spring-boot:repackage` 仍打印 “Replacing main artifact”。必须 `mvn clean package` 才能拿到新 jar。

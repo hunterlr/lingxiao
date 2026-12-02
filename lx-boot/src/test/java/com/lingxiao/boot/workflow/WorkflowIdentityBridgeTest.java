@@ -2,11 +2,14 @@ package com.lingxiao.boot.workflow;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.lingxiao.modules.system.entity.SysDept;
+import com.lingxiao.modules.system.entity.SysPost;
 import com.lingxiao.modules.system.entity.SysDeptClosure;
 import com.lingxiao.modules.system.entity.SysRole;
 import com.lingxiao.modules.system.entity.SysUser;
 import com.lingxiao.modules.system.mapper.SysDeptClosureMapper;
 import com.lingxiao.modules.system.mapper.SysDeptMapper;
+import com.lingxiao.modules.system.mapper.SysPostMapper;
+import com.lingxiao.modules.system.mapper.SysUserPostMapper;
 import com.lingxiao.modules.system.mapper.SysRoleMapper;
 import com.lingxiao.modules.system.mapper.SysUserMapper;
 import com.lingxiao.modules.system.mapper.SysUserRoleMapper;
@@ -39,6 +42,10 @@ class WorkflowIdentityBridgeTest {
 
     private SysDeptClosureMapper deptClosureMapper;
 
+    private SysUserPostMapper userPostMapper;
+
+    private SysPostMapper postMapper;
+
     private WorkflowIdentityBridge bridge;
 
     @BeforeEach
@@ -48,7 +55,10 @@ class WorkflowIdentityBridgeTest {
         roleMapper = mock(SysRoleMapper.class);
         deptMapper = mock(SysDeptMapper.class);
         deptClosureMapper = mock(SysDeptClosureMapper.class);
-        bridge = new WorkflowIdentityBridge(userMapper, userRoleMapper, roleMapper, deptMapper, deptClosureMapper);
+        userPostMapper = mock(SysUserPostMapper.class);
+        postMapper = mock(SysPostMapper.class);
+        bridge = new WorkflowIdentityBridge(userMapper, userRoleMapper, roleMapper, deptMapper,
+                deptClosureMapper, userPostMapper, postMapper);
     }
 
     private SysDeptClosure closure(long ancestorId, long descendantId) {
@@ -67,17 +77,25 @@ class WorkflowIdentityBridgeTest {
         when(userMapper.selectById(1L)).thenReturn(user);
         when(deptClosureMapper.selectAncestors(12L))
                 .thenReturn(Arrays.asList(closure(1L, 12L), closure(5L, 12L), closure(12L, 12L)));
+        when(userPostMapper.selectPostIdsByUserId(1L)).thenReturn(Collections.singletonList(9L));
+        user.setUsername("admin");
+        user.setNickname("超级管理员");
+        SysDept ledDept = new SysDept();
+        ledDept.setDeptId(5L);
+        when(deptMapper.selectList(any())).thenReturn(Collections.singletonList(ledDept));
 
         List<String> groups = bridge.candidateGroupsOf(1L);
 
-        assertEquals(5, groups.size());
-        assertTrue(groups.containsAll(Arrays.asList("role:1", "role:3", "dept:1", "dept:5", "dept:12")));
+        assertEquals(7, groups.size());
+        assertTrue(groups.containsAll(Arrays.asList("role:1", "role:3", "dept:1", "dept:5", "dept:12",
+                "post:9", "deptLeader:5")));
     }
 
     @Test
     void candidateGroupsEmptyWhenUserHasNoRoleAndNoDept() {
         when(userRoleMapper.selectRoleIdsByUserId(2L)).thenReturn(Collections.emptyList());
         when(userMapper.selectById(2L)).thenReturn(null);
+        when(userPostMapper.selectPostIdsByUserId(2L)).thenReturn(Collections.emptyList());
 
         assertTrue(bridge.candidateGroupsOf(2L).isEmpty());
     }
@@ -91,8 +109,14 @@ class WorkflowIdentityBridgeTest {
         dept.setDeptName("凌霄科技");
         when(deptMapper.selectById(5L)).thenReturn(dept);
 
+        SysPost post = new SysPost();
+        post.setPostName("总经理");
+        when(postMapper.selectById(9L)).thenReturn(post);
+
         assertEquals("角色「超级管理员」", bridge.describeGroup("role:1"));
         assertEquals("部门「凌霄科技」", bridge.describeGroup("dept:5"));
+        assertEquals("岗位「总经理」", bridge.describeGroup("post:9"));
+        assertEquals("部门负责人「凌霄科技」", bridge.describeGroup("deptLeader:5"));
         assertEquals("unknown:1", bridge.describeGroup("unknown:1"));
         assertEquals("role:x", bridge.describeGroup("role:x"));
     }

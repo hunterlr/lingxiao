@@ -1465,3 +1465,33 @@ vite build             通过；check-i18n-keys 1725 键 missing=none
 
 - 没有引入 properties panel；会签集合、完成比例、网关条件等高级属性仍需下载 XML 手改后上传。
 - 不校验孤立节点、死循环；保存只保证 BPMN 能被引擎部署。
+
+## 18. 审批人策略（2026-12-03）
+
+**目标**：把“候选组只能是角色 / 部门”扩展成六种可用策略，设计器里选，BPMN 里落到标准属性，运行期由身份桥解析。
+
+| 策略 | 设计器写给 BPMN | 运行期怎么算人 |
+|---|---|---|
+| 指定用户 | `flowable:assignee="{userId}"` | 直接派给该用户 |
+| 发起人自选 | `flowable:assignee="${变量名}"` | 表单里的 user 字段作为流程变量，发起时定人 |
+| 按角色 | `flowable:candidateGroups="role:{roleId}"` | 用户角色里含 `role:{id}` 即可见 |
+| 按部门（含下级） | `flowable:candidateGroups="dept:{deptId}"` | 用户所在部门的**全部祖先**含该 id 即可见 |
+| 部门负责人 | `flowable:candidateGroups="deptLeader:{deptId}"` | 用户名 / 昵称与 `sys_dept.leader` 相等，即拥有该组 |
+| 按岗位 | `flowable:candidateGroups="post:{postId}"` | `sys_user_post` 里有该岗位即可见 |
+| 流程表达式 | `flowable:candidateGroups="${表达式}"` | Flowable 用 JUEL 求值，返回值按逗号拆成候选组 |
+
+**实现位置**
+
+- 身份桥 `WorkflowIdentityBridge.candidateGroupsOf`：角色 + 部门祖先 + 岗位 + 部门负责人；
+  `describeGroup` 同步支持 `post:` / `deptLeader:` 的可读名称。
+- 设计器 `WorkflowDesigner.vue`：节点属性里改为“策略 + 值”，按策略写 `assignee` /
+  `candidateGroups`，保存前清掉另一种，避免一个节点同时有两者。
+- 运行期不需要新表：`taskCandidateGroupIn(groupKeys)` 仍然只查一次，多出来的组键只是让匹配面更宽。
+
+**已知边界**
+
+- `sys_dept.leader` 是文本字段，部门负责人按“用户名或昵称精确匹配”解析；重名会多给几个部门，宁漏不差。要更稳需要给 `sys_dept` 加 `leader_user_id` 并改部门表单。
+- 表达式策略不校验语法；写错在部署或发起时由 Flowable 抛错，错误信息会原样返回。
+- 发起人自选依赖表单里有 `user` 字段；没有表单的流程请用“指定用户”。
+
+**验收**：`assignee-strategy-check.mjs` 42/42——六种策略各跑一遍「部署 → 发起 → 待办可见（发起人自选为已指派）→ 认领 → 办理 → 待办消失 → 删除定义」。

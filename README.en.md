@@ -106,7 +106,7 @@ LingXiao is a **modular monolith** foundation for back-office systems. It is not
 - My tasks / completed / submitted (with timeline); approve, reject (ends the instance), withdraw before the next task is handled
 - Multi-approver: countersign (ratio-based) and or-sign (first responder wins); exclusive gateways for amount-based branches
 - Business integration: article "submit for review" starts a process; the article stays invisible while under review, then goes live on approval or returns to draft on rejection
-- Role / department approvers via BPMN candidate groups with claim; returning to the previous step while keeping variables; per-node opinion summary with countersign progress (x/y)
+- Assignee strategies: specific user / chosen by initiator / role / department (with sub-departments) / department leader / post / process expression, with claim; returning to the previous step while keeping variables; per-node opinion summary with countersign progress (x/y)
 - Mobile H5 (`lx-ui-mobile`): sign-in, tasks, start, submitted, completed and detail/approval, all against the same admin API
 - In-app messages (task arrived / result / returned), reminders with a 30-minute per-instance limit, and delegation with "acting for X" recorded in the opinion
 

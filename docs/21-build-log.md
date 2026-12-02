@@ -7270,3 +7270,31 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 - 首页再往返一次仍正确。
 
 脚本在 `.local/pw/lang-switch-check.cjs`（不入库，依赖 puppeteer-core + 本机 Chrome）。
+
+## 94. 工作流审批人策略（2026-12-03）
+
+**背景**：原来候选组只认 `role:` / `dept:`，部门负责人、岗位、发起人自选都要改 XML，业务流程配不出来。
+
+**改动**
+
+- `WorkflowIdentityBridge`：候选组新增 `post:{postId}`（查 `sys_user_post`）与 `deptLeader:{deptId}`
+  （`sys_dept.leader` 与用户名 / 昵称精确匹配）；`describeGroup` 补两种可读名称。
+- `WorkflowDesigner.vue`：节点属性从两个自由输入框改成「策略 + 值」下拉，共 7 项
+  （指定用户 / 发起人自选 / 角色 / 部门 / 部门负责人 / 岗位 / 表达式）；
+  保存时按策略只写 `flowable:assignee` 或 `flowable:candidateGroups`，并清空另一种。
+- 中英文案各 7 个键；`check-i18n-keys` 通过。
+
+**验收**：`assignee-strategy-check.mjs` 42/42。六种策略各 7 个断言：
+
+| 用例 | 结果 |
+|---|---|
+| role:1 | 待办可见、认领、办理、消失 |
+| dept:1 | 同上 |
+| deptLeader:1 | 同上（先把 dept 1 的 leader 设为 admin 昵称） |
+| post:1 | 同上（admin 已有岗位 1） |
+| 发起人自选 `assignee="${initiator}"` | 待办直接 `claimed=true`，认领幂等，办理通过 |
+| 表达式 `candidateGroups="${'role:1'}"` | 待办可见、认领、办理通过 |
+
+`mvn test` 394 项 / 67 类全绿。
+
+**限制**：部门负责人按名字匹配（`leader` 是文本）；表达式不预校验；发起人自选要求表单有 user 字段。

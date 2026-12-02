@@ -29,11 +29,18 @@
                 <el-input v-model="nodeForm.name" />
               </el-form-item>
               <template v-if="isUserTask">
-                <el-form-item :label="t('page.workflow.designer.assignee')">
-                  <el-input v-model="nodeForm.assignee" placeholder="${approver}" />
+                <el-form-item :label="t('page.workflow.designer.strategy')">
+                  <el-select v-model="nodeForm.strategy" style="width: 100%">
+                    <el-option
+                      v-for="item in strategies"
+                      :key="item.value"
+                      :label="t(item.labelKey)"
+                      :value="item.value"
+                    />
+                  </el-select>
                 </el-form-item>
-                <el-form-item :label="t('page.workflow.designer.candidateGroups')">
-                  <el-input v-model="nodeForm.candidateGroups" placeholder="role:1 / dept:12" />
+                <el-form-item :label="t(strategyValueLabel)">
+                  <el-input v-model="nodeForm.strategyValue" :placeholder="strategyPlaceholder" />
                 </el-form-item>
                 <el-form-item :label="t('page.workflow.designer.formKey')">
                   <el-input v-model="nodeForm.formKey" />
@@ -74,7 +81,68 @@ const processName = ref('')
 const processKey = ref('')
 const selected = ref(null)
 const saving = ref(false)
-const nodeForm = ref({ name: '', assignee: '', candidateGroups: '', formKey: '' })
+const nodeForm = ref({ name: '', strategy: 'user', strategyValue: '', formKey: '' })
+
+/** 支持的审批人策略；值会写进 flowable:assignee 或 flowable:candidateGroups。 */
+const strategies = [
+  { value: 'user', labelKey: 'page.workflow.designer.strategyUser' },
+  { value: 'initiator', labelKey: 'page.workflow.designer.strategyInitiator' },
+  { value: 'role', labelKey: 'page.workflow.designer.strategyRole' },
+  { value: 'dept', labelKey: 'page.workflow.designer.strategyDept' },
+  { value: 'deptLeader', labelKey: 'page.workflow.designer.strategyDeptLeader' },
+  { value: 'post', labelKey: 'page.workflow.designer.strategyPost' },
+  { value: 'expression', labelKey: 'page.workflow.designer.strategyExpression' }
+]
+
+const GROUP_STRATEGIES = ['role', 'dept', 'deptLeader', 'post']
+
+const strategyValueLabel = computed(() => {
+  if (nodeForm.value.strategy === 'initiator') return 'page.workflow.designer.variableName'
+  if (nodeForm.value.strategy === 'expression') return 'page.workflow.designer.expression'
+  if (GROUP_STRATEGIES.includes(nodeForm.value.strategy)) return 'page.workflow.designer.strategyId'
+  return 'page.workflow.designer.userId'
+})
+
+const strategyPlaceholder = computed(() => {
+  switch (nodeForm.value.strategy) {
+    case 'initiator':
+      return 'approver'
+    case 'expression':
+      return '${groupExpr}'
+    case 'role':
+      return '1'
+    case 'dept':
+      return '12'
+    case 'deptLeader':
+      return '12'
+    case 'post':
+      return '1'
+    default:
+      return '1'
+  }
+})
+
+/** 把已有节点属性反解成策略表单。 */
+function parseStrategy(bo) {
+  const groups = bo.candidateGroups || ''
+  for (const key of ['deptLeader', 'role', 'dept', 'post']) {
+    if (groups.startsWith(key + ':')) {
+      return { strategy: key, strategyValue: groups.slice(key.length + 1) }
+    }
+  }
+  const assignee = bo.assignee || ''
+  const variable = assignee.match(/^\$\{([^}]+)\}$/)
+  if (variable) {
+    return { strategy: 'initiator', strategyValue: variable[1] }
+  }
+  if (groups.startsWith('${')) {
+    return { strategy: 'expression', strategyValue: groups }
+  }
+  if (assignee) {
+    return { strategy: 'user', strategyValue: assignee }
+  }
+  return { strategy: 'user', strategyValue: '' }
+}
 let modeler = null
 
 const isUserTask = computed(() => selected.value && selected.value.type === 'bpmn:UserTask')
@@ -140,9 +208,8 @@ function init() {
         const bo = element.businessObject || {}
         nodeForm.value = {
           name: bo.name || '',
-          assignee: bo.assignee || '',
-          candidateGroups: bo.candidateGroups || '',
-          formKey: bo.formKey || ''
+          formKey: bo.formKey || '',
+          ...parseStrategy(bo)
         }
       })
     }
@@ -182,8 +249,19 @@ function applyProps() {
   const modeling = modeler.get('modeling')
   const payload = { name: nodeForm.value.name }
   if (isUserTask.value) {
-    payload['flowable:assignee'] = nodeForm.value.assignee || undefined
-    payload['flowable:candidateGroups'] = nodeForm.value.candidateGroups || undefined
+    const strategy = nodeForm.value.strategy
+    const value = (nodeForm.value.strategyValue || '').trim()
+    payload['flowable:assignee'] = undefined
+    payload['flowable:candidateGroups'] = undefined
+    if (strategy === 'user') {
+      payload['flowable:assignee'] = value || undefined
+    } else if (strategy === 'initiator') {
+      payload['flowable:assignee'] = value ? '${' + value + '}' : undefined
+    } else if (strategy === 'expression') {
+      payload['flowable:candidateGroups'] = value || undefined
+    } else {
+      payload['flowable:candidateGroups'] = value ? strategy + ':' + value : undefined
+    }
     payload['flowable:formKey'] = nodeForm.value.formKey || undefined
   }
   modeling.updateProperties(selected.value, payload)

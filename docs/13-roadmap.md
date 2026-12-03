@@ -1967,7 +1967,7 @@ README 中英双版重写配置章节，并同步版本与测试数字。
 
 详见 `docs/08` §18、`docs/21` §94。
 
-### 12.64 简易审批流设计器方案（2026-12-03）
+### 12.64 简易审批流设计器（2026-12-03）
 
 按「自研简易设计器 + 后端 JSON→BPMN」定稿，方案在 `docs/08` §19。
 
@@ -1980,4 +1980,10 @@ README 中英双版重写配置章节，并同步版本与测试数字。
 | 存储 | `wf_process_def.simple_model`（V56），只反解自己生成的 JSON |
 | 不做 | 会签/或签、抄送、并行/子流程、外部 BPMN 反解；这些都留给专业模式 |
 
-**待确认**：v1 不做会签、不做抄送、条件只支持单层字段比较。确认后开始写转换器与组件。
+| 接口 | `WfSimpleModelController`：保存 `POST /simple`、回显 `GET /{defId}/simple-model` |
+| 前端 | `SimpleWorkflowDesigner.vue` + `SimpleFlowNodes.vue`：竖向卡片、抽屉配审批人、条件分支递归 |
+| 验收 | `simple-model-check.mjs` 24/24（两条金额路径、非法模型、专业流程拒读）；`simple-ui-check.cjs` 14/14 |
+| 单测 | `mvn test` 394 项 / 67 类全绿；admin `vite build` 通过 |
+| 边界 | 图是单列纵向布局；v1 无会签/或签/抄送/并行；外部 BPMN 不反解 |
+
+详见 `docs/08` §19、`docs/21` §95。

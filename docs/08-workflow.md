@@ -1603,7 +1603,7 @@ vite build             通过；check-i18n-keys 1725 键 missing=none
 
 | 规则 | 失败提示 |
 |---|---|
-| `processKey` 匹配 `^[a-zA-Z_][a-zA-Z0-9_]{2,63}$` | 流程标识只能字母/数字/下划线，3~64 位 |
+| `processKey` 匹配 `^[A-Za-z][A-Za-z0-9_]{1,63}$` | 流程标识必须以字母开头，只含字母、数字、下划线，2~64 位 |
 | 首节点必须是 `start`，末节点必须是 `end`，各一个 | 流程必须以发起开始、以结束收尾 |
 | 至少一个 `approver` | 至少需要一个审批节点 |
 | 审批节点 `strategy` 在枚举内、`value` 非空 | 审批人策略未配置 |
@@ -1621,7 +1621,7 @@ vite build             通过；check-i18n-keys 1725 键 missing=none
 | 保存并部署 | `POST /api/admin/workflow/process/simple`，body 即 simpleModel；权限 `platform:workflow:process:import` |
 | 读取回显 | `GET /api/admin/workflow/process/{defId}/simple-model`；权限 `platform:workflow:process:list` |
 | 存储 | `wf_process_def` 新增 `simple_model` LONGTEXT（V56）；每次保存生成新版本时写入 |
-| 非简易流程 | 该列为空，接口返回 409「该流程不是简易设计器创建，请用专业模式编辑」 |
+| 非简易流程 | 该列为空，接口返回 1001（BAD_REQUEST）「该流程由专业模式创建，请使用 BPMN 设计器编辑」 |
 | 部署 | 生成 XML 后复用 `importBpmn`，版本、部署记录、实例隔离逻辑不变 |
 
 ### 19.5 明确不做（v1）
@@ -1637,4 +1637,35 @@ vite build             通过；check-i18n-keys 1725 键 missing=none
 1. 简易设计器建「发起 → 主管审批 → 金额条件（>5000 走总经理，否则结束）→ 结束」，保存部署；
 2. 发起后按金额走两条路径，待办分别落到部门负责人 / 角色；
 3. 读回 `simple-model` 与保存内容一致；专业模式打开同一流程能看到生成的图；
-4. 非简易流程读取返回 409；非法 JSON（缺默认分支、字段不存在）保存被拒绝。
+4. 非简易流程读取返回 1001；非法 JSON（缺默认分支、字段不存在）保存被拒绝。
+
+### 19.7 实现与验收（2026-12-03）
+
+| 层 | 落点 |
+|---|---|
+| 接口 | `WfSimpleModelController`：`POST /simple`、`GET /{defId}/simple-model` |
+| 转换 | `WfSimpleModelService`：校验 → 生成 BPMN（含 DI）→ `importBpmn` → 回写 `simple_model` |
+| 存储 | `V56__workflow_simple_model.sql`；`WfProcessDef.simpleModel`；列表 VO 增加 `simple` 标记 |
+| 前端 | `SimpleWorkflowDesigner.vue`（竖向卡片 + 抽屉）、`SimpleFlowNodes.vue`（递归节点/分支）；流程定义页加「简易设计」与行内「简易编辑」 |
+| 文案 | `page.workflow.simple.*` 中英文各 30 个键 |
+
+**后端脚本验收**（`.local/simple-model-check.mjs`，24/24）：
+
+- 保存「发起 → 主管审批(deptLeader:1) → 天数条件(>3 走 role:1，否则默认) → 结束」，生成 v1；
+- 回显节点 4 个、分支 2 个且默认分支在最后；
+- 生成的 XML 含 `exclusiveGateway`、`${days > 3}`、`deptLeader:1`、`role:1` 与 DI；
+- 5 天：主管审批 → 总经理审批 → 流程 completed；2 天：主管审批后直接 completed；
+- 缺默认分支、字段不存在均返回 1001；`demo_leave`（专业模式）读取简易模型返回 1001；
+- 清理流程定义成功。
+
+**界面验收**（`.local/pw/simple-ui-check.cjs`，14/14）：
+
+- 工具栏「简易设计」打开设计器，发起 / 结束与加号正常；
+- 抽屉把审批人配成「部门负责人：1」，卡片元信息即时更新；
+- 打开已有简易流程能回显条件与两个分支；改名保存后提示「已保存，生成版本」，新版本回显新节点名；
+- 页面无 JS 报错。
+
+**回归**：`mvn test` 394 项 / 67 类全绿；admin `vite build` 通过。
+
+**已知限制**：生成的图是单列纵向布局，条件分支在专业模式里会出现长连线；
+v1 不支持会签、或签、抄送、并行网关与 BPMN 反解。

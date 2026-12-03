@@ -28,6 +28,9 @@
           <span class="text-secondary">{{ t('page.workflow.process.hint') }}</span>
         </div>
         <div class="toolbar-right">
+          <el-button v-hasPerm="'platform:workflow:process:import'" :icon="Plus" @click="openSimple(null)">
+            {{ t('page.workflow.simple.open') }}
+          </el-button>
           <el-button v-hasPerm="'platform:workflow:process:import'" :icon="EditPen" @click="openDesigner(null)">
             {{ t('page.workflow.designer.open') }}
           </el-button>
@@ -63,12 +66,21 @@
           </template>
         </el-table-column>
         <el-table-column prop="createTime" :label="t('common.createTime')" width="170" />
-        <el-table-column :label="t('common.operation')" width="180" fixed="right">
+        <el-table-column :label="t('common.operation')" width="220" fixed="right">
           <template #default="{ row }">
             <el-button
+              v-if="row.simple"
               v-hasPerm="'platform:workflow:process:import'"
               link
               type="primary"
+              @click="openSimple(row.defId)"
+            >
+              {{ t('page.workflow.simple.edit') }}
+            </el-button>
+            <el-button
+              v-hasPerm="'platform:workflow:process:import'"
+              link
+              :type="row.simple ? 'default' : 'primary'"
               @click="openDesigner(row.defId)"
             >
               {{ t('page.workflow.designer.edit') }}
@@ -145,6 +157,7 @@
     </el-dialog>
 
     <WorkflowDesigner v-model="designerVisible" :def-id="designerDefId" @saved="loadList" />
+    <SimpleWorkflowDesigner v-model="simpleVisible" :def-id="simpleDefId" @saved="loadList" />
   </div>
 </template>
 
@@ -152,7 +165,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { EditPen, Refresh, Search, Upload } from '@element-plus/icons-vue'
+import { EditPen, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
 import {
   changeProcessStatus,
   importProcess,
@@ -163,6 +176,7 @@ import {
 } from '@/api/workflow'
 import { useAuthStore } from '@/store/auth'
 import WorkflowDesigner from '@/components/WorkflowDesigner.vue'
+import SimpleWorkflowDesigner from '@/components/SimpleWorkflowDesigner.vue'
 
 /**
  * 流程定义：上传 BPMN 部署、启停、删除。
@@ -178,6 +192,14 @@ const designerDefId = ref(null)
 function openDesigner(defId) {
   designerDefId.value = defId || null
   designerVisible.value = true
+}
+
+const simpleVisible = ref(false)
+const simpleDefId = ref(null)
+
+function openSimple(defId) {
+  simpleDefId.value = defId || null
+  simpleVisible.value = true
 }
 const auth = useAuthStore()
 const can = (perm) => auth.hasPermission(perm)

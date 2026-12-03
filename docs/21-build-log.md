@@ -7298,3 +7298,42 @@ C4 只覆盖登录、待办、详情审批；移动端不能发起，也看不�
 `mvn test` 394 项 / 67 类全绿。
 
 **限制**：部门负责人按名字匹配（`leader` 是文本）；表达式不预校验；发起人自选要求表单有 user 字段。
+
+## 95. 简易审批流设计器（2026-12-03）
+
+**背景**：bpmn-js 对业务人员门槛太高，且其 LICENSE 要求保留 bpmn.io 水印；日常流程（发起 → 审批 → 条件 → 结束）不需要画布。
+
+**改动**
+
+- 新增 `simpleModel`：`processKey / name / formKey / categoryKey / nodes[]`，
+  节点只有 `start / approver / condition / end`，条件分支 `field / operator / value`。
+- `WfSimpleModelService`：校验（标识、首尾、至少一个审批、策略值、分支 2~5 且恰好一个默认、
+  字段在绑定表单里、数字比较只能用于 number、嵌套 ≤3、节点 ≤30）→ 生成 BPMN
+  （`userTask` + `exclusiveGateway` + 汇总网关 + DI）→ 复用 `importBpmn` → 回写 JSON。
+- `WfSimpleModelController`：`POST /api/admin/workflow/process/simple`、
+  `GET /api/admin/workflow/process/{defId}/simple-model`（专业流程返回 1001）。
+- `V56`：`wf_process_def.simple_model LONGTEXT`；列表 VO 增加 `simple`，页面据此显示「简易编辑」。
+- 前端 `SimpleWorkflowDesigner.vue`（全屏弹窗、顶部流程信息、竖向卡片、抽屉编辑）与
+  `SimpleFlowNodes.vue`（递归渲染节点与分支，条件内可继续加审批/条件）；流程定义页加「简易设计」入口。
+
+**验收**
+
+`simple-model-check.mjs` 24/24：
+
+| 用例 | 结果 |
+|---|---|
+| 保存 deptLeader + 天数条件（>3 走 role:1） | 部署 v1，`simple=true` |
+| 回显 | 4 个节点、2 个分支，默认分支在最后 |
+| XML | 含 `exclusiveGateway`、`${days > 3}`、`deptLeader:1`、`role:1`、DI |
+| 5 天 | 主管审批 → 总经理审批 → completed |
+| 2 天 | 主管审批 → completed（默认分支空） |
+| 缺默认分支 / 字段不存在 | 1001，提示准确 |
+| 专业流程读取 simple-model | 1001「请使用 BPMN 设计器编辑」 |
+
+`simple-ui-check.cjs` 14/14：打开设计器、加审批、抽屉配「部门负责人：1」、
+回显已有条件分支、改名保存并回显新节点名、无 JS 报错。
+
+`mvn test` 394 项 / 67 类全绿；admin `vite build` 通过。
+
+**限制**：单列纵向 DI，条件分支在专业模式里连线较长；v1 不含会签、或签、抄送、
+并行网关、子流程与 BPMN 反解。

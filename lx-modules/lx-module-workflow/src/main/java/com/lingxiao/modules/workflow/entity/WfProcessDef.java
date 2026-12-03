@@ -33,6 +33,9 @@ public class WfProcessDef implements Serializable {
     /** 绑定的表单 key，空 = 无表单 */
     private String formKey;
 
+    /** 简易设计器模型 JSON；为空表示专业模式创建。 */
+    private String simpleModel;
+
     /** 引擎里的版本号，列名是 version（不能和乐观锁字段重名） */
     @TableField("version")
     private Integer processVersion;

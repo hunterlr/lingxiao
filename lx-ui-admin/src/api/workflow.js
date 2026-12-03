@@ -28,6 +28,16 @@ export function getProcessXml(defId) {
   return http.get(`/admin/workflow/process/${defId}/xml`)
 }
 
+/** 简易审批流：提交节点树，后端转 BPMN 并部署 */
+export function saveSimpleProcess(data) {
+  return http.post('/admin/workflow/process/simple', data)
+}
+
+/** 简易审批流回显；专业模式创建的流程会返回 400 */
+export function getSimpleProcess(defId) {
+  return http.get(`/admin/workflow/process/${defId}/simple-model`)
+}
+
 export function changeProcessStatus(defId, status) {
   return http.put(`/admin/workflow/process/${defId}/status`, null, { params: { status } })
 }

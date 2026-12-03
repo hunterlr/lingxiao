@@ -122,6 +122,7 @@ public class WfProcessService {
             vo.setCategoryName(categoryNames.get(def.getCategoryKey()));
             vo.setFormKey(def.getFormKey());
             vo.setFormName(formNames.get(def.getFormKey()));
+            vo.setSimple(def.getSimpleModel() != null && !def.getSimpleModel().trim().isEmpty());
             vo.setProcessVersion(def.getProcessVersion());
             vo.setDeploymentId(def.getDeploymentId());
             vo.setStatus(def.getStatus());
@@ -304,6 +305,7 @@ public class WfProcessService {
         vo.setCategoryKey(def.getCategoryKey());
         vo.setCategoryName(categoryNames == null ? null : categoryNames.get(def.getCategoryKey()));
         vo.setFormKey(def.getFormKey());
+        vo.setSimple(def.getSimpleModel() != null && !def.getSimpleModel().trim().isEmpty());
         vo.setProcessVersion(def.getProcessVersion());
         vo.setDeploymentId(def.getDeploymentId());
         vo.setStatus(def.getStatus());

@@ -28,6 +28,9 @@ public class ProcessDefVO implements Serializable {
 
     private String formKey;
 
+    /** 是否由简易设计器创建；决定行内是否提供“简易编辑”。 */
+    private Boolean simple;
+
     private String formName;
 
     private Integer processVersion;

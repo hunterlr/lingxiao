@@ -1495,3 +1495,146 @@ vite build             通过；check-i18n-keys 1725 键 missing=none
 - 发起人自选依赖表单里有 `user` 字段；没有表单的流程请用“指定用户”。
 
 **验收**：`assignee-strategy-check.mjs` 42/42——六种策略各跑一遍「部署 → 发起 → 待办可见（发起人自选为已指派）→ 认领 → 办理 → 待办消失 → 删除定义」。
+
+## 19. 简易审批流设计器：simpleModel 与转换规则（2026-12-03）
+
+**定位**：面向业务人员的纵向卡片设计器，只支持「发起 → 审批 → 条件分支 → 结束」。
+产物是一份 `simpleModel` JSON，由**后端**转成 BPMN 再部署；编辑器只认自己生成的 JSON，
+不解析任意 BPMN。bpmn-js 专业模式保留给复杂编排。
+
+### 19.1 simpleModel 结构
+
+```json
+{
+  "processKey": "leave_simple",
+  "name": "请假审批",
+  "formKey": "leave_form",
+  "categoryKey": "common",
+  "nodes": [
+    { "type": "start", "name": "发起" },
+    {
+      "type": "approver",
+      "name": "主管审批",
+      "strategy": "deptLeader",
+      "value": "1"
+    },
+    {
+      "type": "condition",
+      "name": "金额判断",
+      "branches": [
+        {
+          "name": "大于 5000",
+          "field": "amount",
+          "operator": ">",
+          "value": "5000",
+          "nodes": [
+            { "type": "approver", "name": "总经理审批", "strategy": "role", "value": "1" }
+          ]
+        },
+        {
+          "name": "其它",
+          "default": true,
+          "nodes": [
+            { "type": "approver", "name": "主管审批", "strategy": "deptLeader", "value": "1" }
+          ]
+        }
+      ]
+    },
+    { "type": "end", "name": "结束" }
+  ]
+}
+```
+
+**节点类型**
+
+| type | 必填字段 | 说明 |
+|---|---|---|
+| `start` | `name` | 只能一个，且必须是第一个 |
+| `approver` | `name`、`strategy`、`value` | 一个节点一个审批人策略 |
+| `condition` | `branches[]` | 2~5 个分支，必须有一个 `default: true` 且放最后 |
+| `end` | `name` | 只能一个，且必须是最后一个 |
+
+**审批人策略**（与专业模式六种一致）
+
+| strategy | value 含义 | 生成属性 |
+|---|---|---|
+| `user` | 用户 ID | `flowable:assignee="123"` |
+| `initiator` | 表单里的用户字段名 | `flowable:assignee="${approver}"` |
+| `role` | 角色 ID | `flowable:candidateGroups="role:1"` |
+| `dept` | 部门 ID（含下级） | `flowable:candidateGroups="dept:1"` |
+| `deptLeader` | 部门 ID | `flowable:candidateGroups="deptLeader:1"` |
+| `post` | 岗位 ID | `flowable:candidateGroups="post:1"` |
+| `expression` | 已带 `${...}` 的表达式 | `flowable:candidateGroups="${...}"` |
+
+### 19.2 转换规则
+
+| 输入 | 输出 |
+|---|---|
+| 流程 | `<process id="{processKey}" name="{name}" isExecutable="true">`，`targetNamespace="http://lingxiao.com/workflow"` |
+| `start` | `startEvent id="start"` |
+| `approver` | `userTask id="approve_{n}" name="{name}"` + 上表的 `assignee` / `candidateGroups` |
+| 顺序流转 | `sequenceFlow id="flow_{n}"`，按节点顺序串联 |
+| `condition` | 前置 `exclusiveGateway id="gw_{n}"`，`default` 指向默认分支 |
+| 条件分支 | 每个分支一条 `sequenceFlow`，带 `conditionExpression`：`${field op value}`；默认分支不写表达式 |
+| 分支汇合 | `exclusiveGateway id="gw_{n}_join"`，各分支最后一个节点连到它，再继续后续节点 |
+| `end` | `endEvent id="end"` |
+| 图形 | 生成 `BPMNDiagram`：纵向布局，`x=180`，每个节点 `y` 递增 120，供以后在专业模式打开 |
+
+**条件表达式的值处理**
+
+- `amount`（number）→ `${amount > 5000}`；
+- `title`（string）→ `${title == 'abc'}`，单引号转义；
+- `enabled`（boolean）→ `${enabled == true}`；
+- 操作符白名单：`>` `>=` `<` `<=` `==` `!=`；
+- 字段必须在绑定表单的 schema 里，否则保存时拒绝。
+
+**示例输出片段**
+
+```xml
+<userTask id="approve_1" name="主管审批" flowable:candidateGroups="deptLeader:1"/>
+<sequenceFlow id="flow_1" sourceRef="start" targetRef="approve_1"/>
+<exclusiveGateway id="gw_2" name="金额判断" default="flow_2_default"/>
+<sequenceFlow id="flow_2_0" sourceRef="gw_2" targetRef="approve_2">
+  <conditionExpression xsi:type="tFormalExpression"><![CDATA[${amount > 5000}]]></conditionExpression>
+</sequenceFlow>
+```
+
+### 19.3 校验规则
+
+| 规则 | 失败提示 |
+|---|---|
+| `processKey` 匹配 `^[a-zA-Z_][a-zA-Z0-9_]{2,63}$` | 流程标识只能字母/数字/下划线，3~64 位 |
+| 首节点必须是 `start`，末节点必须是 `end`，各一个 | 流程必须以发起开始、以结束收尾 |
+| 至少一个 `approver` | 至少需要一个审批节点 |
+| 审批节点 `strategy` 在枚举内、`value` 非空 | 审批人策略未配置 |
+| `user` / `role` / `dept` / `deptLeader` / `post` 的 value 必须是正整数 | 请填写正确的 ID |
+| `initiator` 的 value 匹配变量名，且字段在表单里是 `user` 类型 | 发起人自选需要表单里有用户字段 |
+| `expression` 必须 `${...}` 包裹 | 表达式需以 `${` 开头、`}` 结尾 |
+| 条件分支 2~5 个，恰好一个默认分支且在最后 | 条件分支需要且只能有一个默认分支 |
+| 条件字段在表单 schema 里，操作符在白名单 | 条件字段或操作符不合法 |
+| 嵌套深度 ≤ 3，节点总数 ≤ 30 | 流程过于复杂，请用专业模式 |
+
+### 19.4 接口与存储
+
+| 项 | 内容 |
+|---|---|
+| 保存并部署 | `POST /api/admin/workflow/process/simple`，body 即 simpleModel；权限 `platform:workflow:process:import` |
+| 读取回显 | `GET /api/admin/workflow/process/{defId}/simple-model`；权限 `platform:workflow:process:list` |
+| 存储 | `wf_process_def` 新增 `simple_model` LONGTEXT（V56）；每次保存生成新版本时写入 |
+| 非简易流程 | 该列为空，接口返回 409「该流程不是简易设计器创建，请用专业模式编辑」 |
+| 部署 | 生成 XML 后复用 `importBpmn`，版本、部署记录、实例隔离逻辑不变 |
+
+### 19.5 明确不做（v1）
+
+- **会签 / 或签**：多实例需要“用户集合”变量，而候选组策略给的是组键；强行混用会得到
+  “看起来会签、实际只有一个人能办”的假象。需要会签请用专业模式。
+- **抄送**：系统尚无抄送功能，不在这一刀里造。
+- **并行网关 / 子流程 / 定时 / 服务任务**：属于专业模式。
+- **BPMN → simpleModel 反解**：只认自己存下的 JSON，外部 BPMN 不反解。
+
+### 19.6 验收口径
+
+1. 简易设计器建「发起 → 主管审批 → 金额条件（>5000 走总经理，否则结束）→ 结束」，保存部署；
+2. 发起后按金额走两条路径，待办分别落到部门负责人 / 角色；
+3. 读回 `simple-model` 与保存内容一致；专业模式打开同一流程能看到生成的图；
+4. 非简易流程读取返回 409；非法 JSON（缺默认分支、字段不存在）保存被拒绝。

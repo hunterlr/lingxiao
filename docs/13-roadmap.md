@@ -1966,3 +1966,18 @@ README 中英双版重写配置章节，并同步版本与测试数字。
 | 边界 | 部门负责人按 `sys_dept.leader` 文本精确匹配用户名 / 昵称；表达式不预校验；发起人自选依赖表单 user 字段 |
 
 详见 `docs/08` §18、`docs/21` §94。
+
+### 12.64 简易审批流设计器方案（2026-12-03）
+
+按「自研简易设计器 + 后端 JSON→BPMN」定稿，方案在 `docs/08` §19。
+
+| 项 | 结论 |
+|---|---|
+| 模型 | `simpleModel`：`processKey / name / formKey / categoryKey / nodes[]`；节点 start / approver / condition / end |
+| 审批人 | 复用六种策略，一个节点一个策略；映射为 `assignee` 或 `candidateGroups` |
+| 条件 | `field / operator / value`，生成 `${field op value}`；2~5 分支，必须有默认分支 |
+| 转换 | 后端生成 BPMN（userTask + exclusiveGateway + 汇总网关 + DI），复用 `importBpmn` |
+| 存储 | `wf_process_def.simple_model`（V56），只反解自己生成的 JSON |
+| 不做 | 会签/或签、抄送、并行/子流程、外部 BPMN 反解；这些都留给专业模式 |
+
+**待确认**：v1 不做会签、不做抄送、条件只支持单层字段比较。确认后开始写转换器与组件。

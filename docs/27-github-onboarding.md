@@ -203,7 +203,7 @@ mysql -h127.0.0.1 -P3306 -ulingxiao -p lingxiao < deploy/sql/lingxiao-1.4.0.sql
 | `DB_PORT` | **`3307`** | 默认值不是 3306，新机器一般要改成 3306 |
 | `DB_NAME` | `lingxiao` | |
 | `DB_USER` | `lingxiao` | |
-| `DB_PASSWORD` | `lingxiao123` | 生产必须改 |
+| `DB_PASSWORD` | `CHANGE_ME_LOCAL_DB_PASSWORD` | 生产必须改 |
 | `REDIS_HOST` / `REDIS_PORT` | `127.0.0.1` / `6379` | 仅在 `lx.redis.enabled=true` 时使用 |
 
 Windows PowerShell：

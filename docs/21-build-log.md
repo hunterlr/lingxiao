@@ -118,7 +118,7 @@ log-error=E:/java/lingxiao/.local/mysql/mysql.err
 
 ```sql
 CREATE DATABASE IF NOT EXISTS lingxiao DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-CREATE USER IF NOT EXISTS 'lingxiao'@'%' IDENTIFIED BY 'lingxiao123';
+CREATE USER IF NOT EXISTS 'lingxiao'@'%' IDENTIFIED BY 'CHANGE_ME_LOCAL_DB_PASSWORD';
 GRANT ALL PRIVILEGES ON lingxiao.* TO 'lingxiao'@'%';
 FLUSH PRIVILEGES;
 ```
@@ -134,7 +134,7 @@ FLUSH PRIVILEGES;
 ### 2.4 连接信息（开发默认值）
 
 ```
-host=127.0.0.1  port=3307  db=lingxiao  user=lingxiao  password=lingxiao123
+host=127.0.0.1  port=3307  db=lingxiao  user=lingxiao  password=CHANGE_ME_LOCAL_DB_PASSWORD
 ```
 
 > 生产部署时用环境变量覆盖：`DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD`。
@@ -531,7 +531,7 @@ java -jar lx-boot\target\lingxiao.jar --lx.captcha.enabled=false
   --defaults-file="E:\java\lingxiao\.local\mysql\my.ini" --console
 
 # 连接数据库
-mysql --host=127.0.0.1 --port=3307 --user=lingxiao --password=lingxiao123 --database=lingxiao
+mysql --host=127.0.0.1 --port=3307 --user=lingxiao --password=CHANGE_ME_LOCAL_DB_PASSWORD --database=lingxiao
 ```
 
 > 默认账号：`admin / admin123`。首次部署后请立即改密码。
@@ -787,7 +787,7 @@ Get-CimInstance Win32_Process -Filter "Name='java.exe'" |
   ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
 
 # 核对迁移与权限数据
-mysql --host=127.0.0.1 --port=3307 --user=lingxiao --password=lingxiao123 --database=lingxiao `
+mysql --host=127.0.0.1 --port=3307 --user=lingxiao --password=CHANGE_ME_LOCAL_DB_PASSWORD --database=lingxiao `
   -e "SELECT version,description,success FROM flyway_schema_history; SELECT COUNT(*) FROM sys_menu; SELECT COUNT(*) FROM sys_role_menu WHERE role_id=1;"
 ```
 
@@ -4448,7 +4448,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP, REFERENCES
 ```powershell
 # 解压后用环境变量覆盖，不把密码写进 yml
 $env:DB_HOST='127.0.0.1'; $env:DB_PORT='3307'; $env:DB_NAME='lingxiao_drill'
-$env:DB_USER='lingxiao';  $env:DB_PASSWORD='lingxiao123'; $env:SERVER_PORT='8082'
+$env:DB_USER='lingxiao';  $env:DB_PASSWORD='CHANGE_ME_LOCAL_DB_PASSWORD'; $env:SERVER_PORT='8082'
 java -jar lingxiao.jar --spring.profiles.active=prod --lx.captcha.enabled=false
 ```
 

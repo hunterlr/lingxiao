@@ -360,7 +360,7 @@ sudo systemctl reload nginx
 
 ## 8. 上线检查清单
 
-- [ ] `DB_PASSWORD` 已设置，不是空值，不是 `lingxiao123`。
+- [ ] `DB_PASSWORD` 已设置，不是空值，不是 `CHANGE_ME_LOCAL_DB_PASSWORD`。
 - [ ] 启动日志出现 `Successfully applied ... migration` 或 `Schema ... is up to date`。
 - [ ] 登录页能打开，`admin` 能登录。
 - [ ] **立即修改 `admin` 默认密码**：个人中心 → 修改密码。

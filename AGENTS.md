@@ -56,7 +56,7 @@ bash deploy/package.sh 1.4.0
 java -jar lx-boot/target/lingxiao.jar --lx.captcha.enabled=false
 ```
 
-本地隔离 MySQL 在 `127.0.0.1:3307`（`lingxiao / lingxiao123`），见 `docs/21` §2。
+本地隔离 MySQL 在 `127.0.0.1:3307`（`lingxiao / CHANGE_ME_LOCAL_DB_PASSWORD`），见 `docs/21` §2。
 `.local/` 不入库，里面的 `*-check.mjs` 验收脚本是本机回归用，换机器需要重建。
 
 **本机两个环境坑（先处理，否则第一步就失败）**

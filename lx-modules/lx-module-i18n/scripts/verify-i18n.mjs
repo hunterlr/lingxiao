@@ -135,7 +135,7 @@ function sql(query) {
     '--host=127.0.0.1',
     '--port=3307',
     '--user=lingxiao',
-    '--password=lingxiao123',
+    '--password=' + (process.env.LX_DB_PASSWORD || ''),
     '--default-character-set=utf8mb4',
     '-N',
     '-e',

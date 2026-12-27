@@ -1,5 +1,12 @@
 -- =====================================================================
--- 凌霄 · 文件库按钮权限（达梦）
+-- 凌霄 · 文件库按钮权限（目录管理 + 移动文件）
+-- =====================================================================
+-- 挂在「文件中心」（menu_id=18）下，不进侧边栏：
+--   platform:file:folder:add     新建目录
+--   platform:file:folder:edit    重命名目录
+--   platform:file:folder:delete  删除目录
+--   platform:file:move           移动文件到目录
+-- 裁剪沿用 platform:file:upload（会生成一份新文件）。
 -- =====================================================================
 
 INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1803, 'file:folder:add', 18, '新建目录', 'F', NULL, NULL, 'platform:file:folder:add', NULL, 3, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);

@@ -4327,3 +4327,60 @@ INSERT INTO sys_role_menu (role_id, menu_id) SELECT 1, m.menu_id FROM sys_menu m
 
 CREATE INDEX idx_wf_delegate_agent ON wf_delegate (delegate_user_id, status, start_time);
 CREATE INDEX idx_wf_delegate_owner ON wf_delegate (delegator_id, status);
+
+-- ===== V56 workflow / V56__workflow_simple_model.sql =====
+-- 简易设计器：保存 simpleModel JSON，便于回显与再次编辑
+ALTER TABLE wf_process_def ADD (simple_model CLOB NULL);
+COMMENT ON COLUMN wf_process_def.simple_model IS '简易设计器模型 JSON；为空表示专业模式创建';
+
+-- ===== V202612261200 file / V202612261200__file_folder.sql =====
+-- =====================================================================
+-- 凌霄 · 文件库：目录与文件归属目录
+-- =====================================================================
+-- 文件库用一级目录归类；sys_file.folder_id 记录文件归属，0 表示未分类。
+-- 文件类型（图片 / 视频 / 音频 / 文档 / 其他）按 ext 归类，不加列。
+-- =====================================================================
+
+CREATE TABLE sys_file_folder (
+  folder_id bigint NOT NULL,
+  parent_id bigint NOT NULL DEFAULT 0,
+  name varchar(100) NOT NULL,
+  sort int NOT NULL DEFAULT 0,
+  create_by bigint DEFAULT NULL,
+  create_time TIMESTAMP(3) NOT NULL,
+  update_by bigint DEFAULT NULL,
+  update_time TIMESTAMP(3) DEFAULT NULL,
+  del_flag char(1) NOT NULL DEFAULT '0',
+  version int NOT NULL DEFAULT 0,
+  PRIMARY KEY (folder_id)
+);
+COMMENT ON TABLE sys_file_folder IS '文件目录';
+COMMENT ON COLUMN sys_file_folder.parent_id IS '父目录ID，0 表示一级目录';
+COMMENT ON COLUMN sys_file_folder.name IS '目录名称';
+COMMENT ON COLUMN sys_file_folder.sort IS '排序值，越小越靠前';
+
+ALTER TABLE sys_file ADD (folder_id bigint NOT NULL DEFAULT 0);
+COMMENT ON COLUMN sys_file.folder_id IS '所属目录ID，0 表示未分类';
+
+CREATE INDEX idx_file_folder ON sys_file (folder_id);
+
+CREATE INDEX idx_file_folder_parent ON sys_file_folder (parent_id);
+
+-- ===== V202612261201 file / V202612261201__file_library_perms.sql =====
+-- =====================================================================
+-- 凌霄 · 文件库按钮权限（目录管理 + 移动文件）
+-- =====================================================================
+-- 挂在「文件中心」（menu_id=18）下，不进侧边栏：
+--   platform:file:folder:add     新建目录
+--   platform:file:folder:edit    重命名目录
+--   platform:file:folder:delete  删除目录
+--   platform:file:move           移动文件到目录
+-- 裁剪沿用 platform:file:upload（会生成一份新文件）。
+-- =====================================================================
+
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1803, 'file:folder:add', 18, '新建目录', 'F', NULL, NULL, 'platform:file:folder:add', NULL, 3, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1804, 'file:folder:edit', 18, '重命名目录', 'F', NULL, NULL, 'platform:file:folder:edit', NULL, 4, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1805, 'file:folder:delete', 18, '删除目录', 'F', NULL, NULL, 'platform:file:folder:delete', NULL, 5, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+INSERT INTO sys_menu (menu_id, menu_key, parent_id, menu_name, menu_type, path, component, perms, icon, order_num, visible, status, module_code, create_time, del_flag, version) VALUES (1806, 'file:move', 18, '移动文件', 'F', NULL, NULL, 'platform:file:move', NULL, 6, '0', '0', 'file', CURRENT_TIMESTAMP, '0', 0);
+
+INSERT INTO sys_role_menu (role_id, menu_id) SELECT 1, m.menu_id FROM sys_menu m WHERE m.menu_id IN (1803, 1804, 1805, 1806) AND NOT EXISTS ( SELECT 1 FROM sys_role_menu rm WHERE rm.role_id = 1 AND rm.menu_id = m.menu_id );

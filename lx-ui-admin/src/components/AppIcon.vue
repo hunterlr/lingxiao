@@ -28,6 +28,7 @@ const ICON_MAP = {
   tool: 'Tools',
   user: 'User',
   peoples: 'UserFilled',
+  company: 'OfficeBuilding',
   'tree-table': 'Grid',
   tree: 'Share',
   post: 'Postcard',
